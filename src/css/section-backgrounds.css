@@ -192,6 +192,12 @@ body.alternating-sections .doc > .sect1 .exampleblock.grid-3 .quoteblock {
   max-width: 400px;
 }
 
+@media screen and (max-width: 767px) {
+  body.alternating-sections .doc > .sect1 .exampleblock.grid > .content > .quoteblock {
+    max-width: none;
+  }
+}
+
 /* Webinar report sections: keep the report as one logical sect1, but alternate
    its direct sect2 children so long meeting reports remain easy to scan. */
 body.alternating-sections .doc > .sect1.webinar-report {

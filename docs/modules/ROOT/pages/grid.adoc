@@ -106,4 +106,5 @@ image::sample-3.svg[role="img-fluid img-shadow img-rounded w-30 justify-self-cen
 - Add `role="img-fluid img-shadow"` to images to make them responsive and add a subtle elevation.
 - Control image size with `w-10` up to `w-70`.
 - Use `.grid-2`, `.grid-3`, or `.grid-4` with `.gap-2` for spacing; grids collapse to one column below 768px.
+- Use `[.grid.grid-fit.gap-2]` on an example block (`====`) for up to four columns based on the available content width. The grid stops growing at 80rem.
 - Align all items with `.items-*` or `.justify-*`; align a single item with `.justify-self-*`.
