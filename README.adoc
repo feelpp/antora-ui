@@ -29,10 +29,10 @@ If you want to simply use the UI for your Antora-generated site, add the followi
 ----
 ui:
   bundle:
-    url: https://github.com/feelpp/antora-ui/releases/download/v0.54.0/ui-bundle.zip
+    url: https://github.com/feelpp/antora-ui/releases/download/v0.55.0/ui-bundle.zip
 ----
 
-NOTE: Update the version in the download URL. Here, we are using version `v0.54.0`.
+NOTE: Update the version in the download URL. Here, we are using version `v0.55.0`.
 
 == Development Quickstart
 
