@@ -33,7 +33,7 @@ jobs:
       run: npm ci
 
     - name: Generates Antora UI Bundle
-      run: gulp bundle
+      run: npm run build:ui
 
     - name: Install Chromium for layout tests
       run: npx playwright install --with-deps --only-shell chromium
