@@ -9,7 +9,11 @@
   display: contents;
 }
 
-/* For exampleblocks with grid classes, apply grid to the .content div */
+/* Only the content wrapper lays out the example block's children. */
+.doc .exampleblock.grid {
+  display: block;
+}
+
 .doc .exampleblock.grid > .content {
   display: grid;
   gap: inherit;
@@ -18,6 +22,19 @@
   border: none;
   border-radius: 0;
   padding: 0;
+}
+
+.doc .exampleblock.grid > .content::after {
+  content: none;
+}
+
+.doc .exampleblock.grid-fit {
+  display: grid;
+  grid-template-columns: minmax(0, 80rem);
+}
+
+.doc .exampleblock.grid-fit > .content {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr));
 }
 
 .doc .exampleblock.grid-2 > .content {

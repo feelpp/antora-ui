@@ -38,6 +38,18 @@ NOTE: Update the version in the download URL. Here, we are using version `v0.54.
 
 This section offers a basic tutorial to teach you how to set up the default UI project, preview it locally, and bundle it for use with Antora.
 
+=== Grid Layout Tests
+
+With Node.js 22, build the UI and run the Chromium tests against its compiled CSS.
+
+[source,shell]
+----
+npm ci
+npx playwright install --only-shell chromium
+npm run build:ui
+npm test
+----
+
 === Prerequisites
 
 To preview and bundle the default UI, you need the following software on your computer:
