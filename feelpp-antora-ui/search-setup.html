@@ -381,381 +381,146 @@ MathJax.Hub.Config({
 <div id="preamble">
 <div class="sectionbody">
 <div class="paragraph">
-<p>The Feel++ Antora UI provides two search options: <strong>Lunr.js</strong> for client-side search and <strong>Algolia DocSearch</strong> for server-based search. The UI automatically detects which search system to use based on your site configuration.</p>
-</div>
-<div class="paragraph">
-<p>The UI includes the Lunr browser client. Enable index generation explicitly in every documentation repository with <code>@feelpp/antora-extensions</code>.</p>
+<p>The shared UI searches page titles and text with Lunr.js.
+The first query of at least two characters requests the index.
+Up to ten matching pages appear in the menu.
+If the index is missing, empty or unreadable, the menu identifies matches from the current navigation titles.
+That fallback only covers links in the displayed navigation.</p>
 </div>
 </div>
 </div>
 <div class="sect1">
-<h2 id="_lunr_search"><a class="anchor" href="#_lunr_search"></a>1. Lunr Search</h2>
+<h2 id="_generate_the_index_with_antora"><a class="anchor" href="#_generate_the_index_with_antora"></a>1. Generate the index with Antora</h2>
 <div class="sectionbody">
-<div class="sect2">
-<h3 id="_configure_the_site"><a class="anchor" href="#_configure_the_site"></a>1.1. Configure the Site</h3>
 <div class="paragraph">
-<p>Add the extension to <code>site.yml</code>:</p>
+<p>Install <code>@feelpp/antora-extensions@1.0.0</code> alongside Antora in the documentation repository.
+Check the <code>antora.extensions</code> list in <code>site.yml</code>.
+If the package is already registered for Jupyter or listings, keep that entry and its settings.
+One registration also enables search.</p>
 </div>
 <div class="listingblock">
 <div class="content">
-<pre class="highlightjs highlight"><code class="language-yaml hljs" data-lang="yaml"># site.yml
+<pre class="highlightjs highlight"><code class="language-yaml hljs" data-lang="yaml">site:
+  url: https://feelpp.github.io/course-rom/
 antora:
   extensions:
     - require: '@feelpp/antora-extensions'
       lunr:
-        indexFile: search-index.json
         maxContentLength: 1000
         minContentLength: 50</code></pre>
 </div>
 </div>
 <div class="paragraph">
-<p>Set <code>site.url</code> to the public deployment URL. Its pathname is used both to fetch the index and to create result links. For example, a GitHub Pages project site must use its project path:</p>
+<p>If the site only needs search, use the following registration instead of the full package entry above.
+Keep the other existing Antora extensions.</p>
+</div>
+<div class="listingblock">
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-yaml hljs" data-lang="yaml">antora:
+  extensions:
+    - '@feelpp/antora-extensions/src/lunr'</code></pre>
+</div>
+</div>
+<div class="paragraph">
+<p>Omit the <code>.js</code> suffix so Antora resolves the installed module.
+The separate Asciidoctor extensions handle document conversion and do not generate this index.</p>
+</div>
+<div class="paragraph">
+<p>Run the site&#8217;s usual Antora build.
+On <code>sitePublished</code> the extension reads the generated HTML, extracts titles and text, and writes <code>search-index.json</code> at the output root.
+Publish the entire output directory so that the index travels with the HTML and UI assets.</p>
+</div>
+<div class="paragraph">
+<p>The <code>lunr</code> mapping is optional.
+The example shows the default maximum number of characters per page and the minimum length for inclusion.
+Increase <code>maxContentLength</code> if an important passage occurs late in a page.
+Keep the default <code>indexFile</code> name, <code>search-index.json</code>, for the bundled client.
+Set <code>debug: true</code> for extraction diagnostics.</p>
+</div>
+</div>
+</div>
+<div class="sect1">
+<h2 id="_check_deployment_paths"><a class="anchor" href="#_check_deployment_paths"></a>2. Check deployment paths</h2>
+<div class="sectionbody">
+<div class="paragraph">
+<p>Set <code>site.url</code> to the public URL, including any project path.
+Antora supplies <code>siteRootPath</code> for each page, so the browser looks up the index relative to the actual site root.
+The UI adjusts links from the public URL to the current preview server, including previews mounted under another path.</p>
+</div>
+<div class="paragraph">
+<p>For example, consider the component <code>rom</code> published under the project <code>course-rom</code>.</p>
+</div>
+<table class="tableblock frame-all grid-all stretch">
+<colgroup>
+<col style="width: 20%;">
+<col style="width: 40%;">
+<col style="width: 40%;">
+</colgroup>
+<thead>
+<tr>
+<th class="tableblock halign-left valign-top">Server</th>
+<th class="tableblock halign-left valign-top">Index request</th>
+<th class="tableblock halign-left valign-top">Example result</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">GitHub Pages</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>/course-rom/search-index.json</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>/course-rom/rom/intro.html</code></p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Local preview</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>/search-index.json</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>/rom/intro.html</code></p></td>
+</tr>
+</tbody>
+</table>
+<div class="paragraph">
+<p>If the project and component are both called <code>course-data</code>, the public result can legitimately start with <code>/course-data/course-data/</code>.
+Older extensions write paths relative to the output directory.
+The client accepts those as well.</p>
+</div>
+<div class="paragraph">
+<p>When overriding <code>footer-scripts.hbs</code>, preserve <code>data-site-root-path</code> and <code>data-site-url</code> on the <code>site-script</code> element.</p>
+</div>
+</div>
+</div>
+<div class="sect1">
+<h2 id="_verify_the_result"><a class="anchor" href="#_verify_the_result"></a>3. Verify the result</h2>
+<div class="sectionbody">
+<div class="olist arabic">
+<ol class="arabic">
+<li>
+<p>After building, check that <code>search-index.json</code> contains a nonempty <code>documents</code> array and every entry points to a generated page.</p>
+</li>
+<li>
+<p>Serve the output directory over HTTP. For the default output path, run <code>python3 -m http.server 8080 --directory build/site</code>.</p>
+</li>
+<li>
+<p>From a nested page, search for a distinctive word in another page&#8217;s text. Follow the link and check the page title.</p>
+</li>
+<li>
+<p>Repeat on the deployed site. If only navigation titles are available, check the index request and response in the browser&#8217;s network panel. An HTML error or redirect page can arrive with HTTP status 200.</p>
+</li>
+</ol>
+</div>
+</div>
+</div>
+<div class="sect1">
+<h2 id="_algolia_docsearch"><a class="anchor" href="#_algolia_docsearch"></a>4. Algolia DocSearch</h2>
+<div class="sectionbody">
+<div class="paragraph">
+<p>Sites that use Algolia provide credentials under <code>site.keys</code> in their playbook.
+With a DocSearch API key the UI skips Lunr initialization and the index request.</p>
 </div>
 <div class="listingblock">
 <div class="content">
 <pre class="highlightjs highlight"><code class="language-yaml hljs" data-lang="yaml">site:
-  url: https://feelpp.github.io/course-rom/</code></pre>
-</div>
-</div>
-<div class="paragraph">
-<p>Install the extension with the other Antora build dependencies:</p>
-</div>
-<div class="listingblock">
-<div class="content">
-<pre class="highlightjs highlight"><code class="language-json hljs" data-lang="json">{
-  "dependencies": {
-    "@antora/cli": "^3.1.12",
-    "@antora/site-generator": "^3.1.12",
-    "@feelpp/antora-extensions": "1.0.0"
-  },
-  "scripts": {
-    "build": "npx antora site.yml --stacktrace"
-  }
-}</code></pre>
-</div>
-</div>
-<div class="paragraph">
-<p>Run the normal Antora build:</p>
-</div>
-<div class="listingblock">
-<div class="content">
-<pre class="highlightjs highlight"><code class="language-bash hljs" data-lang="bash">npm run build</code></pre>
-</div>
-</div>
-</div>
-<div class="sect2">
-<h3 id="_how_it_works"><a class="anchor" href="#_how_it_works"></a>1.2. How It Works</h3>
-<div class="paragraph">
-<p>The extension listens for Antora&#8217;s <code>sitePublished</code> event and then:</p>
-</div>
-<div class="ulist">
-<ul>
-<li>
-<p>Scans generated HTML pages, excluding the fallback <code>404.html</code> page.</p>
-</li>
-<li>
-<p>Extracts titles and readable page text.</p>
-</li>
-<li>
-<p>Writes <code>search-index.json</code> to the site output directory.</p>
-</li>
-<li>
-<p>Prefixes result URLs with the pathname from <code>site.url</code>.</p>
-</li>
-</ul>
-</div>
-</div>
-<div class="sect2">
-<h3 id="_configuration_options"><a class="anchor" href="#_configuration_options"></a>1.3. Configuration Options</h3>
-<div class="paragraph">
-<p>The <code>lunr</code> mapping supports these optional fields:</p>
-</div>
-<div class="ulist">
-<ul>
-<li>
-<p><code>indexFile</code>: output filename; defaults to <code>search-index.json</code>.</p>
-</li>
-<li>
-<p><code>maxContentLength</code>: maximum indexed characters per page; defaults to <code>1000</code>.</p>
-</li>
-<li>
-<p><code>minContentLength</code>: minimum indexed characters required to include a page; defaults to <code>50</code>.</p>
-</li>
-<li>
-<p><code>debug</code>: writes extraction diagnostics when <code>true</code>.</p>
-</li>
-</ul>
-</div>
-</div>
-</div>
-</div>
-<div class="sect1">
-<h2 id="_algolia_docsearch_integration"><a class="anchor" href="#_algolia_docsearch_integration"></a>2. Algolia DocSearch Integration</h2>
-<div class="sectionbody">
-<div class="paragraph">
-<p>For sites using Algolia DocSearch (like <code>docs.feelpp.org</code>), the UI automatically detects and uses the existing configuration.</p>
-</div>
-<div class="paragraph">
-<p>When a DocSearch API key is present in the UI configuration, the UI does not initialize Lunr. No Lunr index configuration is needed for such a site.</p>
-</div>
-</div>
-</div>
-<div class="sect1">
-<h2 id="_troubleshooting"><a class="anchor" href="#_troubleshooting"></a>3. Troubleshooting</h2>
-<div class="sectionbody">
-<div class="sect2">
-<h3 id="_lunr_js_issues"><a class="anchor" href="#_lunr_js_issues"></a>3.1. Lunr.js Issues</h3>
-<div class="dlist">
-<dl>
-<dt class="hdlist1"><strong>Search index not loading</strong></dt>
-<dd>
-<div class="ulist">
-<ul>
-<li>
-<p>Verify <code>@feelpp/antora-extensions</code> is installed and configured in <code>site.yml</code></p>
-</li>
-<li>
-<p>Verify that <code>site.url</code> matches the public URL, including a GitHub Pages project pathname</p>
-</li>
-<li>
-<p>Ensure the generated <code>search-index.json</code> is accessible via HTTP(S)</p>
-</li>
-<li>
-<p>Check browser console for loading errors</p>
-</li>
-</ul>
-</div>
-</dd>
-<dt class="hdlist1"><strong>No search results</strong></dt>
-<dd>
-<div class="ulist">
-<ul>
-<li>
-<p>Verify the search index contains documents at the deployment path, for example <code>/course-rom/search-index.json</code></p>
-</li>
-<li>
-<p>Adjust <code>minContentLength</code> when short pages need to be indexed</p>
-</li>
-<li>
-<p>Try rebuilding the site completely</p>
-</li>
-</ul>
-</div>
-</dd>
-<dt class="hdlist1"><strong>Performance issues</strong></dt>
-<dd>
-<div class="ulist">
-<ul>
-<li>
-<p>Large search indexes (&gt;1MB) may cause slow loading</p>
-</li>
-<li>
-<p>Use <code>maxContentLength</code> to limit document size</p>
-</li>
-</ul>
-</div>
-</dd>
-<dt class="hdlist1"><strong>Extension not running</strong></dt>
-<dd>
-<div class="ulist">
-<ul>
-<li>
-<p>Verify <code>@feelpp/antora-extensions</code> is listed in your <code>site.yml</code> extensions</p>
-</li>
-<li>
-<p>Check the terminal output during build for extension loading messages</p>
-</li>
-<li>
-<p>Ensure you&#8217;re using a compatible Antora version (3.1+)</p>
-</li>
-</ul>
-</div>
-</dd>
-</dl>
-</div>
-</div>
-<div class="sect2">
-<h3 id="_algolia_docsearch_issues"><a class="anchor" href="#_algolia_docsearch_issues"></a>3.2. Algolia DocSearch Issues</h3>
-<div class="dlist">
-<dl>
-<dt class="hdlist1"><strong>Search not initializing</strong></dt>
-<dd>
-<div class="ulist">
-<ul>
-<li>
-<p>Verify your API credentials are correct</p>
-</li>
-<li>
-<p>Check that the index name matches your Algolia configuration</p>
-</li>
-<li>
-<p>Ensure the DocSearch script is loading properly</p>
-</li>
-</ul>
-</div>
-</dd>
-<dt class="hdlist1"><strong>Missing CSS styling</strong></dt>
-<dd>
-<div class="ulist">
-<ul>
-<li>
-<p>Verify the DocSearch CSS is being loaded</p>
-</li>
-<li>
-<p>Check for CSS conflicts with the UI theme</p>
-</li>
-</ul>
-</div>
-</dd>
-</dl>
-</div>
-</div>
-</div>
-</div>
-<div class="sect1">
-<h2 id="_development"><a class="anchor" href="#_development"></a>4. Development</h2>
-<div class="sectionbody">
-<div class="sect2">
-<h3 id="_local_development"><a class="anchor" href="#_local_development"></a>4.1. Local Development</h3>
-<div class="paragraph">
-<p>For local development with search:</p>
-</div>
-<div class="listingblock">
-<div class="content">
-<pre class="highlightjs highlight"><code class="language-bash hljs" data-lang="bash"># Build site with automatic search index generation
-npm run build
-
-# Start development server
-cd build/site
-python3 -m http.server 8080
-
-# Open browser to http://localhost:8080</code></pre>
-</div>
-</div>
-<div class="paragraph">
-<p>The search index is automatically generated during the build process, so there&#8217;s no need for separate search generation commands.</p>
-</div>
-</div>
-<div class="sect2">
-<h3 id="_search_index_structure"><a class="anchor" href="#_search_index_structure"></a>4.2. Search Index Structure</h3>
-<div class="paragraph">
-<p>The automatically generated Lunr.js search index has this structure:</p>
-</div>
-<div class="listingblock">
-<div class="content">
-<pre class="highlightjs highlight"><code class="language-json hljs" data-lang="json">{
-  "documents": [
-    {
-      "id": 1,
-      "title": "Page Title",
-      "content": "Page content text...",
-      "url": "/page-path.html"
-    }
-  ]
-}</code></pre>
-</div>
-</div>
-</div>
-<div class="sect2">
-<h3 id="_customization"><a class="anchor" href="#_customization"></a>4.3. Customization</h3>
-<div class="paragraph">
-<p>To customize search behavior:</p>
-</div>
-<div class="ulist">
-<ul>
-<li>
-<p><strong>Extension configuration</strong>: Modify search index generation in <code>site.yml</code></p>
-</li>
-<li>
-<p><strong>UI behavior</strong>: Edit <code>src/js/07-search.js</code> for search logic and UI behavior</p>
-</li>
-<li>
-<p><strong>Styling</strong>: Modify <code>src/css/lunr-search.css</code> for search styling and responsive design</p>
-</li>
-<li>
-<p><strong>Content extraction</strong>: Use extension configuration options rather than modifying generation scripts</p>
-</li>
-</ul>
-</div>
-</div>
-</div>
-</div>
-<div class="sect1">
-<h2 id="_migration_from_manual_to_automated_search"><a class="anchor" href="#_migration_from_manual_to_automated_search"></a>5. Migration from Manual to Automated Search</h2>
-<div class="sectionbody">
-<div class="paragraph">
-<p>If migrating from the old manual search setup to <code>@feelpp/antora-extensions</code>:</p>
-</div>
-<div class="sect2">
-<h3 id="_from_manual_lunr_js_setup"><a class="anchor" href="#_from_manual_lunr_js_setup"></a>5.1. From Manual Lunr.js Setup</h3>
-<div class="olist arabic">
-<ol class="arabic">
-<li>
-<p><strong>Remove manual dependencies</strong>: Remove <code>lunr</code> and <code>jsdom</code> from devDependencies</p>
-</li>
-<li>
-<p><strong>Remove manual scripts</strong>: Delete <code>build:search</code> and <code>generate-search-index.js</code></p>
-</li>
-<li>
-<p><strong>Add extension</strong>: Install and configure <code>@feelpp/antora-extensions</code></p>
-</li>
-<li>
-<p><strong>Update build process</strong>: Use single <code>npm run build</code> command instead of <code>build:full</code></p>
-</li>
-<li>
-<p><strong>Clean up</strong>: Remove old search generation files and scripts</p>
-</li>
-</ol>
-</div>
-</div>
-<div class="sect2">
-<h3 id="_from_algolia_to_lunr_js"><a class="anchor" href="#_from_algolia_to_lunr_js"></a>5.2. From Algolia to Lunr.js</h3>
-<div class="paragraph">
-<p>If migrating from Algolia DocSearch to automated Lunr.js:</p>
-</div>
-<div class="olist arabic">
-<ol class="arabic">
-<li>
-<p><strong>Remove Algolia configuration</strong> from your site</p>
-</li>
-<li>
-<p><strong>Add @feelpp/antora-extensions</strong> to your <code>site.yml</code></p>
-</li>
-<li>
-<p><strong>Install the extension</strong> via npm</p>
-</li>
-<li>
-<p><strong>Run your normal build</strong> - search index will be generated automatically</p>
-</li>
-<li>
-<p><strong>Test search functionality</strong> thoroughly</p>
-</li>
-</ol>
-</div>
-<div class="paragraph">
-<p>The transition should be seamless as both systems use the same search input element and similar styling.</p>
-</div>
-</div>
-<div class="sect2">
-<h3 id="_benefits_of_automated_approach"><a class="anchor" href="#_benefits_of_automated_approach"></a>5.3. Benefits of Automated Approach</h3>
-<div class="ulist">
-<ul>
-<li>
-<p><strong>Zero maintenance</strong>: No manual scripts to maintain or copy between projects</p>
-</li>
-<li>
-<p><strong>Consistent behavior</strong>: Same search functionality across all Feel++ documentation sites</p>
-</li>
-<li>
-<p><strong>Automatic updates</strong>: Extension updates provide improvements and bug fixes</p>
-</li>
-<li>
-<p><strong>Simplified builds</strong>: Single command builds everything including search</p>
-</li>
-<li>
-<p><strong>Better performance</strong>: Optimized index generation and content extraction</p>
-</li>
-</ul>
+  keys:
+    docsearch-api-key: your-search-only-key
+    docsearch-app-id: your-application-id
+    docsearch-index-name: your-index-name</code></pre>
 </div>
 </div>
 </div>
@@ -834,7 +599,7 @@ python3 -m http.server 8080
     </div>
   </div>
 </footer>
-<script id="site-script" src="../_/js/site.js" data-site-url="https://feelpp.github.io/antora-ui" data-ui-root-path="../_"></script>
+<script id="site-script" src="../_/js/site.js" data-site-url="https://feelpp.github.io/antora-ui" data-site-root-path=".." data-ui-root-path="../_"></script>
 
 
 <!-- Font Awesome JS removed to use webfont icons only -->
