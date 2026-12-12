@@ -23,16 +23,20 @@ Test gmsh highlight support
 
 == Usage
 
-If you want to simply use the UI for your Antora-generated site, add the following UI configuration to your playbook:
+To follow the latest stable UI release, add this configuration to the site's Antora playbook.
 
 [source,yaml]
 ----
 ui:
   bundle:
-    url: https://github.com/feelpp/antora-ui/releases/download/v0.55.0/ui-bundle.zip
+    url: https://github.com/feelpp/antora-ui/releases/latest/download/ui-bundle.zip
+    snapshot: true
 ----
 
-NOTE: Update the version in the download URL. Here, we are using version `v0.55.0`.
+When reusing an Antora cache, run `antora --fetch site.yml` to refresh the bundle.
+The `snapshot` setting lets Antora fetch a new archive even when the URL stays the same.
+
+For a reproducible build, pin the URL to `https://github.com/feelpp/antora-ui/releases/download/v0.56.0/ui-bundle.zip` and omit `snapshot`.
 
 == Development Quickstart
 
