@@ -35,10 +35,10 @@ jobs:
     - name: Generates Antora UI Bundle
       run: npm run build:ui
 
-    - name: Install Chromium for layout tests
+    - name: Install Chromium for browser tests
       run: npx playwright install --with-deps --only-shell chromium
 
-    - name: Test grid layouts
+    - name: Test grid layouts and site search
       run: npm test
 
     - name: Upload UI Bundle

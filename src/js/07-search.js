@@ -3,187 +3,168 @@
 
   /* global fetch, lunr */
 
-  var searchInput
-  var searchResults
-  var searchIndex
-  var documents
-
   function init () {
-    searchInput = document.getElementById('search-query')
-    if (!searchInput) return
+    var input = document.getElementById('search-query')
+    var docSearch = document.getElementById('search-script')
+    if (!input || (docSearch && docSearch.dataset.apiKey)) return
 
-    // Check if Algolia DocSearch is already configured
-    var docSearchScript = document.getElementById('search-script')
-    if (docSearchScript && docSearchScript.dataset.apiKey) {
-      console.log('Algolia DocSearch detected, skipping Lunr.js initialization')
-      return
-    }
+    var config = (document.getElementById('site-script') || { dataset: {} }).dataset
+    var root = siteRoot(config)
+    var results = document.createElement('div')
+    results.className = 'search-results'
+    results.setAttribute('aria-live', 'polite')
+    hide()
+    input.closest('.search').appendChild(results)
 
-    // Only initialize Lunr.js if DocSearch is not configured
-    console.log('Initializing Lunr.js client-side search')
+    var index
+    var loading
+    var titlesOnly = false
+    var documents = new Map()
 
-    // Create search results container
-    createSearchResultsContainer()
-
-    // Load search index
-    loadSearchIndex()
-
-    // Add event listeners
-    searchInput.addEventListener('input', handleSearch)
-    searchInput.addEventListener('focus', function () {
-      if (searchResults && searchInput.value.trim()) {
-        searchResults.style.display = 'block'
-      }
+    input.addEventListener('input', search)
+    input.addEventListener('focus', search)
+    input.addEventListener('keydown', function (event) {
+      if (event.key === 'Escape') hide()
     })
-
-    // Hide results when clicking outside
-    document.addEventListener('click', function (e) {
-      if (!searchInput.contains(e.target) && !searchResults.contains(e.target)) {
-        searchResults.style.display = 'none'
-      }
-    })
-  }
-
-  function createSearchResultsContainer () {
-    var searchContainer = searchInput.closest('.search')
-    searchResults = document.createElement('div')
-    searchResults.className = 'search-results'
-    searchResults.style.display = 'none'
-    searchContainer.appendChild(searchResults)
-  }
-
-  function loadSearchIndex () {
-    // Try to load the search index
-    if (typeof fetch === 'undefined') {
-      console.warn('Fetch API not supported. Search functionality will be limited.')
-      return
-    }
-
-    var siteScript = document.getElementById('site-script')
-    var siteUrl = siteScript && siteScript.dataset.siteUrl
-    var siteRoot = siteUrl ? new URL(siteUrl, window.location.href).pathname : '/'
-    if (!siteRoot.endsWith('/')) siteRoot += '/'
-    var searchIndexPaths = [siteRoot + 'search-index.json']
-    if (siteRoot !== '/') searchIndexPaths.push('/search-index.json')
-
-    function tryLoadIndex (pathIndex) {
-      if (pathIndex >= searchIndexPaths.length) {
-        console.warn('Search index not found in any expected location. Search functionality will be limited.')
-        showNoIndexMessage()
-        return
-      }
-
-      var indexPath = searchIndexPaths[pathIndex]
-      console.log('Trying to load search index from:', indexPath)
-
-      fetch(indexPath)
-        .then(function (response) {
-          if (!response.ok) {
-            console.warn(`Search index not found at ${indexPath}, trying next location...`)
-            tryLoadIndex(pathIndex + 1)
-            return null
-          }
-          console.log('Search index found at:', indexPath)
-          return response.json()
-        })
-        .then(function (data) {
-          if (data) {
-            if (typeof lunr !== 'undefined') {
-              documents = data.documents
-              searchIndex = lunr(function () {
-                this.ref('id')
-                this.field('title', { boost: 10 })
-                this.field('content')
-                this.field('url')
-
-                data.documents.forEach(function (doc) {
-                  this.add(doc)
-                }, this)
-              })
-              console.log('Search index loaded successfully with', data.documents.length, 'documents')
-            } else {
-              console.error('Lunr.js is not available!')
-              showNoIndexMessage()
-            }
-          }
-        })
-        .catch(function (error) {
-          console.warn(`Failed to load search index from ${indexPath}:`, error)
-          tryLoadIndex(pathIndex + 1)
-        })
-    }
-
-    tryLoadIndex(0)
-  }
-
-  function handleSearch (e) {
-    var query = e.target.value.trim()
-
-    if (query.length < 2) {
-      searchResults.style.display = 'none'
-      return
-    }
-
-    if (!searchIndex) {
-      showNoIndexMessage()
-      return
-    }
-
-    try {
-      var results = searchIndex.search(query + '*') // Add wildcard for partial matching
-      displayResults(results, query)
-    } catch (error) {
-      console.warn('Search error:', error)
-      displayResults([], query)
-    }
-  }
-
-  function showNoIndexMessage () {
-    searchResults.innerHTML = '<div class="search-no-index">Search index not available</div>'
-    searchResults.style.display = 'block'
-  }
-
-  function displayResults (results, query) {
-    if (results.length === 0) {
-      var noResultsMsg = 'No results found for "' + escapeHtml(query) + '"'
-      searchResults.innerHTML = '<div class="search-no-results">' + noResultsMsg + '</div>'
-    } else {
-      var resultCount = results.length
-      var plural = resultCount !== 1 ? 's' : ''
-      var html = '<div class="search-results-header">Found ' + resultCount + ' result' + plural + '</div>'
-
-      results.slice(0, 10).forEach(function (result) {
-        // Try both exact match and type conversion
-        var doc = documents.find(function (d) {
-          return d.id === result.ref || d.id === parseInt(result.ref) || d.id === String(result.ref)
-        })
-        if (doc) {
-          html += '<div class="search-result-item">'
-          html += '<h4><a href="' + escapeHtml(doc.url) + '">' + escapeHtml(doc.title) + '</a></h4>'
-          html += '<p>' + escapeHtml(truncateContent(doc.content, 150)) + '</p>'
-          html += '<div class="search-result-url">' + escapeHtml(doc.url) + '</div>'
-          html += '</div>'
-        }
+    if (input.form) {
+      input.form.addEventListener('submit', function (event) {
+        event.preventDefault()
+        var first = results.querySelector('a')
+        if (first && results.style.display !== 'none') first.click()
       })
+    }
+    document.addEventListener('click', function (event) {
+      if (event.target !== input && !results.contains(event.target)) hide()
+    })
 
-      searchResults.innerHTML = html
+    function hide () {
+      results.style.display = 'none'
     }
 
-    searchResults.style.display = 'block'
+    function search () {
+      var query = input.value.trim()
+      if (query.length < 2) return hide()
+      results.textContent = ''
+      results.style.display = 'block'
+
+      if (!loading) {
+        loading = loadIndex().then(function () {
+          // A slow response must not reopen a dismissed menu or replay an old query.
+          if (results.style.display !== 'none') search()
+        })
+      }
+      if (!index && !titlesOnly) return message('Loading search…')
+
+      var matches
+      if (titlesOnly) {
+        matches = Array.from(documents.values()).filter(function (doc) {
+          return doc.title.toLowerCase().includes(query.toLowerCase())
+        })
+      } else {
+        // Match stemmed words (e.g. "trees") as well as a partially typed last word.
+        var tokens = lunr.tokenizer(query.replace(/\*/g, ' '))
+        matches = tokens.length ? index.query(function () {
+          this.term(tokens)
+          this.term(tokens[tokens.length - 1], { wildcard: lunr.Query.wildcard.TRAILING, usePipeline: false })
+        }).map(function (match) { return documents.get(match.ref) }) : []
+      }
+      display(matches, query)
+    }
+
+    async function loadIndex () {
+      try {
+        var response = await fetch(new URL('search-index.json', root))
+        if (!response.ok) throw new Error('HTTP ' + response.status)
+        var data = await response.json()
+        var pages = data.documents
+        if (!Array.isArray(pages) || !pages.length) throw new Error('Empty search index')
+        var prefix = indexPrefix(pages, config.siteUrl, root)
+        pages.forEach(function (page) {
+          if (!page.url || !page.title || /\/404\.html$/.test(page.url)) return
+          var url = new URL(page.url.slice(prefix.length).replace(/^\//, ''), root)
+          if (!inSite(url, root)) return
+          // Older generators include the site title, toolbar and page heading in every hit.
+          var title = page.title.split(' :: ')[0]
+          var content = (page.content || '').replace(/^(Edit this Page\s+)?(Download as( \.\w+)+\s+)?/, '')
+          if (content.startsWith(title)) content = content.slice(title.length).trim()
+          documents.set(url.href, { url: url.href, title: title, content: content })
+        })
+        if (!documents.size) throw new Error('No searchable pages')
+        index = lunr(function () {
+          this.ref('url')
+          this.field('title', { boost: 10 })
+          this.field('content')
+          documents.forEach(function (doc) { this.add(doc) }, this)
+        })
+      } catch (error) {
+        // Sites without the index generator can still search the current navigation.
+        console.warn('Using navigation search:', error.message)
+        titlesOnly = true
+        documents.clear()
+        document.querySelectorAll('.nav-menu a.nav-link[href]').forEach(function (link) {
+          if (inSite(link, root)) documents.set(link.href, { url: link.href, title: link.textContent.trim() })
+        })
+      }
+    }
+
+    function message (text) {
+      append(results, 'div', 'search-no-results', text)
+    }
+
+    function display (matches, query) {
+      if (titlesOnly && !documents.size) return message('Search is unavailable on this page.')
+      var scope = titlesOnly ? ' in navigation titles' : ''
+      if (!matches.length) return message('No results' + scope + ' for "' + query + '"')
+      var count = matches.length
+      append(results, 'div', 'search-results-header', count + (count === 1 ? ' result' : ' results') + scope)
+      matches.slice(0, 10).forEach(function (doc) {
+        var item = append(results, 'div', 'search-result-item')
+        var heading = append(item, 'h4')
+        append(heading, 'a', '', doc.title).href = doc.url
+        if (doc.content) append(item, 'p', '', excerpt(doc.content, query))
+        append(item, 'div', 'search-result-url', new URL(doc.url).pathname)
+      })
+    }
   }
 
-  function truncateContent (content, maxLength) {
-    if (content.length <= maxLength) return content
-    return content.substr(0, maxLength) + '...'
+  function excerpt (content, query) {
+    var position = content.toLowerCase().indexOf(query.toLowerCase())
+    var start = position > 60 ? content.lastIndexOf(' ', position - 50) + 1 : 0
+    return (start ? '…' : '') + content.slice(start, start + 150) + (content.length > start + 150 ? '…' : '')
   }
 
-  function escapeHtml (text) {
-    var div = document.createElement('div')
-    div.textContent = text
-    return div.innerHTML
+  function append (parent, tag, className, text) {
+    var element = document.createElement(tag)
+    if (className) element.className = className
+    if (text) element.textContent = text
+    parent.appendChild(element)
+    return element
   }
 
-  // Initialize when DOM is ready
+  function siteRoot (config) {
+    // Antora computes this path for each page, including custom UI output directories.
+    if (config.siteRootPath != null) return new URL(config.siteRootPath + '/', document.baseURI)
+    // Older footer overrides expose only the path to the default "_" directory.
+    if (config.uiRootPath) return new URL('.', new URL(config.uiRootPath, document.baseURI))
+    return new URL('/', document.baseURI)
+  }
+
+  function inSite (url, root) {
+    return url.origin === root.origin && url.pathname.startsWith(root.pathname)
+  }
+
+  function indexPrefix (pages, siteUrl, root) {
+    // Older extensions store output-relative URLs. Newer indexes include site.url's
+    // pathname, which must be replaced with the actual mount point during preview.
+    if (!siteUrl) return ''
+    var prefix = new URL(siteUrl, document.baseURI).pathname.replace(/\/$/, '')
+    if (!prefix) return ''
+    var current = window.location.pathname.slice(root.pathname.length - 1).replace(/\/index\.html$/, '/')
+    return pages.every(function (page) {
+      return page.url && page.url !== current && page.url.startsWith(prefix + '/')
+    }) ? prefix : ''
+  }
+
   if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', init)
   } else {
