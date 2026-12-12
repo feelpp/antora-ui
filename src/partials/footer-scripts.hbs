@@ -1,4 +1,4 @@
-<script id="site-script" src="{{{uiRootPath}}}/js/site.js" data-site-url="{{{site.url}}}" data-ui-root-path="{{{uiRootPath}}}"></script>
+<script id="site-script" src="{{{uiRootPath}}}/js/site.js" data-site-url="{{site.url}}" data-site-root-path="{{siteRootPath}}" data-ui-root-path="{{{uiRootPath}}}"></script>
 
 {{#with page.attributes.content-scripts}}
 {{{this}}}
@@ -9,7 +9,7 @@
 
 {{!-- Conditional search: Use Algolia DocSearch if site attributes are set --}}
 {{#if site.keys.docsearch-api-key}}
-<script id="search-script" src="{{{uiRootPath}}}/js/vendor/docsearch.bundle.js" data-stylesheet="{{{uiRootPath}}}/css/docsearch.css" data-app-id="{{site.keys.docsearch-app-id}}" data-api-key="{{site.keys.docsearch-api-key}}" data-index-name="{{site.keys.docsearch-index-name}}"></script>
+<script id="search-script" src="{{{uiRootPath}}}/js/vendor/docsearch.js" data-stylesheet="{{{uiRootPath}}}/css/vendor/docsearch.css" data-app-id="{{site.keys.docsearch-app-id}}" data-api-key="{{site.keys.docsearch-api-key}}" data-index-name="{{site.keys.docsearch-index-name}}"></script>
 {{else}}
 {{!-- Default to Lunr.js client-side search --}}
 <script src="{{{uiRootPath}}}/js/vendor/lunr.js"></script>

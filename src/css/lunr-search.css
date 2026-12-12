@@ -65,7 +65,7 @@
 }
 
 .search-result-item h4 a {
-  color: var(--color-brand-blue);
+  color: var(--link-font-color);
   text-decoration: none;
 }
 
@@ -84,6 +84,7 @@
   font-size: 0.75rem;
   color: var(--color-brand-gray4);
   font-family: var(--monospace-font-family);
+  overflow-wrap: anywhere;
 }
 
 .search-no-results,

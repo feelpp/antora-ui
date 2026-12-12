@@ -1,193 +1,92 @@
 = Search Setup
 :page-layout: default
 
-The Feel++ Antora UI provides two search options: **Lunr.js** for client-side search and **Algolia DocSearch** for server-based search. The UI automatically detects which search system to use based on your site configuration.
+The shared UI searches page titles and text with Lunr.js.
+The first query of at least two characters requests the index.
+Up to ten matching pages appear in the menu.
+If the index is missing, empty or unreadable, the menu identifies matches from the current navigation titles.
+That fallback only covers links in the displayed navigation.
 
-The UI includes the Lunr browser client. Enable index generation explicitly in every documentation repository with `@feelpp/antora-extensions`.
+== Generate the index with Antora
 
-== Lunr Search
-
-=== Configure the Site
-
-Add the extension to `site.yml`:
-
-[source,yaml]
-----
-# site.yml
-antora:
-  extensions:
-    - require: '@feelpp/antora-extensions'
-      lunr:
-        indexFile: search-index.json
-        maxContentLength: 1000
-        minContentLength: 50
-----
-
-Set `site.url` to the public deployment URL. Its pathname is used both to fetch the index and to create result links. For example, a GitHub Pages project site must use its project path:
+Install `@feelpp/antora-extensions@1.0.0` alongside Antora in the documentation repository.
+Check the `antora.extensions` list in `site.yml`.
+If the package is already registered for Jupyter or listings, keep that entry and its settings.
+One registration also enables search.
 
 [source,yaml]
 ----
 site:
   url: https://feelpp.github.io/course-rom/
+antora:
+  extensions:
+    - require: '@feelpp/antora-extensions'
+      lunr:
+        maxContentLength: 1000
+        minContentLength: 50
 ----
 
-Install the extension with the other Antora build dependencies:
+If the site only needs search, use the following registration instead of the full package entry above.
+Keep the other existing Antora extensions.
 
-[source,json]
+[source,yaml]
 ----
-{
-  "dependencies": {
-    "@antora/cli": "^3.1.12",
-    "@antora/site-generator": "^3.1.12", 
-    "@feelpp/antora-extensions": "1.0.0"
-  },
-  "scripts": {
-    "build": "npx antora site.yml --stacktrace"
-  }
-}
+antora:
+  extensions:
+    - '@feelpp/antora-extensions/src/lunr'
 ----
 
-Run the normal Antora build:
+Omit the `.js` suffix so Antora resolves the installed module.
+The separate Asciidoctor extensions handle document conversion and do not generate this index.
 
-[source,bash]
+Run the site's usual Antora build.
+On `sitePublished` the extension reads the generated HTML, extracts titles and text, and writes `search-index.json` at the output root.
+Publish the entire output directory so that the index travels with the HTML and UI assets.
+
+The `lunr` mapping is optional.
+The example shows the default maximum number of characters per page and the minimum length for inclusion.
+Increase `maxContentLength` if an important passage occurs late in a page.
+Keep the default `indexFile` name, `search-index.json`, for the bundled client.
+Set `debug: true` for extraction diagnostics.
+
+== Check deployment paths
+
+Set `site.url` to the public URL, including any project path.
+Antora supplies `siteRootPath` for each page, so the browser looks up the index relative to the actual site root.
+The UI adjusts links from the public URL to the current preview server, including previews mounted under another path.
+
+For example, consider the component `rom` published under the project `course-rom`.
+
+[cols="1,2,2",options="header"]
+|===
+|Server |Index request |Example result
+|GitHub Pages |`/course-rom/search-index.json` |`/course-rom/rom/intro.html`
+|Local preview |`/search-index.json` |`/rom/intro.html`
+|===
+
+If the project and component are both called `course-data`, the public result can legitimately start with `/course-data/course-data/`.
+Older extensions write paths relative to the output directory.
+The client accepts those as well.
+
+When overriding `footer-scripts.hbs`, preserve `data-site-root-path` and `data-site-url` on the `site-script` element.
+
+== Verify the result
+
+. After building, check that `search-index.json` contains a nonempty `documents` array and every entry points to a generated page.
+. Serve the output directory over HTTP. For the default output path, run `python3 -m http.server 8080 --directory build/site`.
+. From a nested page, search for a distinctive word in another page's text. Follow the link and check the page title.
+. Repeat on the deployed site. If only navigation titles are available, check the index request and response in the browser's network panel. An HTML error or redirect page can arrive with HTTP status 200.
+
+== Algolia DocSearch
+
+Sites that use Algolia provide credentials under `site.keys` in their playbook.
+With a DocSearch API key the UI skips Lunr initialization and the index request.
+
+[source,yaml]
 ----
-npm run build
+site:
+  keys:
+    docsearch-api-key: your-search-only-key
+    docsearch-app-id: your-application-id
+    docsearch-index-name: your-index-name
 ----
-
-=== How It Works
-
-The extension listens for Antora's `sitePublished` event and then:
-
-* Scans generated HTML pages, excluding the fallback `404.html` page.
-* Extracts titles and readable page text.
-* Writes `search-index.json` to the site output directory.
-* Prefixes result URLs with the pathname from `site.url`.
-
-=== Configuration Options
-
-The `lunr` mapping supports these optional fields:
-
-* `indexFile`: output filename; defaults to `search-index.json`.
-* `maxContentLength`: maximum indexed characters per page; defaults to `1000`.
-* `minContentLength`: minimum indexed characters required to include a page; defaults to `50`.
-* `debug`: writes extraction diagnostics when `true`.
-
-== Algolia DocSearch Integration
-
-For sites using Algolia DocSearch (like `docs.feelpp.org`), the UI automatically detects and uses the existing configuration.
-
-When a DocSearch API key is present in the UI configuration, the UI does not initialize Lunr. No Lunr index configuration is needed for such a site.
-
-== Troubleshooting
-
-=== Lunr.js Issues
-
-**Search index not loading**::
-- Verify `@feelpp/antora-extensions` is installed and configured in `site.yml`
-- Verify that `site.url` matches the public URL, including a GitHub Pages project pathname
-- Ensure the generated `search-index.json` is accessible via HTTP(S)
-- Check browser console for loading errors
-
-**No search results**::
-- Verify the search index contains documents at the deployment path, for example `/course-rom/search-index.json`
-- Adjust `minContentLength` when short pages need to be indexed
-- Try rebuilding the site completely
-
-**Performance issues**::
-- Large search indexes (>1MB) may cause slow loading
-- Use `maxContentLength` to limit document size
-
-**Extension not running**::
-- Verify `@feelpp/antora-extensions` is listed in your `site.yml` extensions
-- Check the terminal output during build for extension loading messages
-- Ensure you're using a compatible Antora version (3.1+)
-
-=== Algolia DocSearch Issues
-
-**Search not initializing**::
-- Verify your API credentials are correct
-- Check that the index name matches your Algolia configuration
-- Ensure the DocSearch script is loading properly
-
-**Missing CSS styling**::
-- Verify the DocSearch CSS is being loaded
-- Check for CSS conflicts with the UI theme
-
-== Development
-
-=== Local Development
-
-For local development with search:
-
-[source,bash]
-----
-# Build site with automatic search index generation
-npm run build
-
-# Start development server
-cd build/site
-python3 -m http.server 8080
-
-# Open browser to http://localhost:8080
-----
-
-The search index is automatically generated during the build process, so there's no need for separate search generation commands.
-
-=== Search Index Structure
-
-The automatically generated Lunr.js search index has this structure:
-
-[source,json]
-----
-{
-  "documents": [
-    {
-      "id": 1,
-      "title": "Page Title",
-      "content": "Page content text...",
-      "url": "/page-path.html"
-    }
-  ]
-}
-----
-
-=== Customization
-
-To customize search behavior:
-
-* **Extension configuration**: Modify search index generation in `site.yml`
-* **UI behavior**: Edit `src/js/07-search.js` for search logic and UI behavior
-* **Styling**: Modify `src/css/lunr-search.css` for search styling and responsive design
-* **Content extraction**: Use extension configuration options rather than modifying generation scripts
-
-== Migration from Manual to Automated Search
-
-If migrating from the old manual search setup to `@feelpp/antora-extensions`:
-
-=== From Manual Lunr.js Setup
-
-1. **Remove manual dependencies**: Remove `lunr` and `jsdom` from devDependencies
-2. **Remove manual scripts**: Delete `build:search` and `generate-search-index.js` 
-3. **Add extension**: Install and configure `@feelpp/antora-extensions`
-4. **Update build process**: Use single `npm run build` command instead of `build:full`
-5. **Clean up**: Remove old search generation files and scripts
-
-=== From Algolia to Lunr.js
-
-If migrating from Algolia DocSearch to automated Lunr.js:
-
-1. **Remove Algolia configuration** from your site
-2. **Add @feelpp/antora-extensions** to your `site.yml`
-3. **Install the extension** via npm
-4. **Run your normal build** - search index will be generated automatically
-5. **Test search functionality** thoroughly
-
-The transition should be seamless as both systems use the same search input element and similar styling.
-
-=== Benefits of Automated Approach
-
-* **Zero maintenance**: No manual scripts to maintain or copy between projects
-* **Consistent behavior**: Same search functionality across all Feel++ documentation sites  
-* **Automatic updates**: Extension updates provide improvements and bug fixes
-* **Simplified builds**: Single command builds everything including search
-* **Better performance**: Optimized index generation and content extraction

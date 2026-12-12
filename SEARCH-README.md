@@ -1,45 +1,46 @@
-# Lunr.js Search
+# Site search
 
-This UI bundle contains the Lunr browser client and the search result styling. Each documentation repository is responsible for generating its own index during the Antora build.
+Use the shared UI bundle on every site. By default, the first query of at least two characters loads `search-index.json` from the root of **that Antora build**. The UI shows up to ten results. If the file is missing, empty or unreadable, the UI searches the current navigation titles and labels those results. Sites with Algolia DocSearch credentials use DocSearch instead.
 
-## Configure a Documentation Repository
+## Enable page content search
 
-Install `@feelpp/antora-extensions`, then register only its Lunr extension in `site.yml`:
+Install `@feelpp/antora-extensions` in the documentation repository and register it **once** in the Antora playbook. An existing registration for Jupyter or listings with version 1.0.0 already enables the indexer. Keep its other options.
 
 ```yaml
 site:
   url: https://example.org/project/
-
 antora:
   extensions:
     - require: '@feelpp/antora-extensions'
       lunr:
-        indexFile: search-index.json
         maxContentLength: 1000
         minContentLength: 50
 ```
 
-Run the normal Antora build. The extension generates `search-index.json` in the output directory after Antora publishes the site.
+Run the normal Antora build. The extension writes `search-index.json` on `sitePublished`. Publish the entire output directory, including this file. No extra indexing job is needed. The `lunr` options above are optional and show the defaults. Keep the default index filename for the bundled client.
 
-`site.url` must be the public deployment URL. Its pathname is used for the index request and every result URL. A site at `https://example.org/project/` therefore loads `/project/search-index.json` and returns links below `/project/`.
+### Sites that only need Lunr
 
-For a simple local preview server that serves the generated output directory at `/`, the client retries `/search-index.json` when the deployment-path request is unavailable.
+For a site without a Feel++ Antora extension, install `@feelpp/antora-extensions@1.0.0` and add just this entry to its existing `antora.extensions` list.
 
-## Options
+```yaml
+antora:
+  extensions:
+    - '@feelpp/antora-extensions/src/lunr'
+```
 
-The `lunr` mapping accepts:
+Omit the `.js` suffix. Antora resolves a name ending in `.js` as a file relative to the playbook. Keep either the package registration or this search-only entry, never both. The separate `@feelpp/asciidoctor-extensions` package handles content conversion and does not build the index.
 
-- `indexFile`: output filename; default `search-index.json`.
-- `maxContentLength`: maximum characters indexed from each page; default `1000`.
-- `minContentLength`: minimum characters for a page to be indexed; default `50`.
-- `debug`: enable extraction diagnostics.
+## Deployment and preview
 
-The generator skips `404.html`. The browser client waits for at least two query characters and displays up to ten matching results.
+Antora's `siteRootPath` gives the browser a relative route from each page to the output root. A site mounted at `/project/` loads `/project/search-index.json`. The same files served at `/` load `/search-index.json`. This prevents a different site's index at the host root from leaking into the results.
 
-## Algolia
+Keep `site.url` set to the public site URL. Current versions of the extension include its pathname in result URLs. The UI replaces this prefix with the actual preview or production path. It also handles older output-relative indexes. A project and a component may share a name, so `/course-data/course-data/index.html` can be the correct public result.
 
-When the generated UI contains an Algolia DocSearch API key, the UI uses DocSearch and does not initialize Lunr.
+Sites with a custom `footer-scripts.hbs` should preserve `data-site-root-path="{{siteRootPath}}"` and `data-site-url="{{site.url}}"` on `#site-script`. Older footers using `data-ui-root-path` with the default `_` directory are supported.
 
 ## Verification
 
-Add a repository-specific build check that parses the generated `search-index.json`, requires non-empty documents, and verifies that every document URL starts with the pathname from `site.url`.
+Run `npm run build:full` and `npm test` in this UI repository. The tests use Chromium to exercise the built JavaScript across deployment paths, local previews, missing indexes and DocSearch. The documentation build runs `npm run check:search` to verify that index entries resolve to published pages. The compatibility command `npm run build:search` runs the same Antora site build, so CI only needs the normal build command.
+
+In a consuming site, open a nested page, search for a word that occurs in the body of another page, then follow a result. Repeat with the output directory served at `/`. A “navigation titles” label means the full index needs attention.
