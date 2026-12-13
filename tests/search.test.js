@@ -24,7 +24,7 @@ function index (prefix = '') {
   }
 }
 
-async function preview (t, { mount, siteUrl, legacy, serve, keys }) {
+async function preview (t, { mount, siteUrl, legacy, serve, keys, pagefind }) {
   const page = await browser.newPage()
   const errors = []
   page.setDefaultTimeout(4000)
@@ -38,7 +38,7 @@ async function preview (t, { mount, siteUrl, legacy, serve, keys }) {
   const scripts = legacy
     ? '<script id="site-script" data-ui-root-path="../../_" src="../../_/js/site.js"></script>' +
       '<script src="../../_/js/vendor/lunr.js"></script>'
-    : footer({ site: { url: siteUrl, keys }, uiRootPath: '../../' + dir, siteRootPath: '../..' })
+    : footer({ site: { url: siteUrl, keys }, env: { SITE_PAGEFIND: !!pagefind }, uiRootPath: '../../' + dir, siteRootPath: '../..' })
   const body = `<!doctype html><meta charset="utf-8"><button class="nav-toggle"></button>
     <div class="nav-container"><nav class="nav nav-menu">
       <a class="nav-link" href="../trees.html">Decision trees</a>
@@ -50,6 +50,15 @@ async function preview (t, { mount, siteUrl, legacy, serve, keys }) {
     const path = new URL(route.request().url()).pathname
     if (path.endsWith('/trees.html')) return route.fulfill({ contentType: 'text/html', body: 'Trees' })
     if (path.endsWith('/pca.html')) return route.fulfill({ contentType: 'text/html', body })
+    if (pagefind && path.startsWith(mount + '/pagefind/')) {
+      requests.push(path)
+      const data = pagefind.get(path.slice(mount.length + '/pagefind/'.length))
+      if (!data) return route.fulfill({ status: 404 })
+      return route.fulfill({
+        body: Buffer.from(data),
+        contentType: path.endsWith('.js') ? 'text/javascript' : 'application/octet-stream',
+      })
+    }
     if (path.endsWith('.json')) {
       requests.push(path)
       return route.fulfill(await serve())
@@ -155,4 +164,85 @@ test('search shows matching text and keeps links inside the project', async (t) 
   assert.match(await excerpt.textContent(), /^Methods /)
   await input.fill('split')
   assert.match(await excerpt.textContent(), /split criterion/)
+})
+
+async function pagefindBundle () {
+  const { createIndex } = await import('pagefind')
+  const { index } = await createIndex()
+  try {
+    for (const [component, version, release, url] of [
+      ['math', '1.0', 'archive', '/math/1.0/solver.html'],
+      ['math', '2.0', 'current', '/math/2.0/solver.html'],
+      ['retired', 'latest', 'archive', '/retired/latest/solver.html'],
+    ]) {
+      const current = release === 'current'
+      const { errors } = await index.addCustomRecord({
+        url, language: 'en',
+        content: current ? 'Krylov uses BiCGStab' : 'BiCGStab BiCGStab in old manuals.',
+        filters: { component: [component], version: [version], release: [release] },
+        meta: {
+          title: current ? 'Krylov <methods>' : 'Old solver',
+          manual: component, version, release, group: component + ':solver',
+          alternates: JSON.stringify(current ? [
+            { version: '1.0', url: '/math/1.0/solver.html' },
+            { version: 'external', url: 'https://other.example/unsafe' },
+          ] : []),
+        },
+      })
+      assert.deepEqual(errors, [])
+    }
+    const { files } = await index.getFiles()
+    return new Map(files.map((file) => [file.path, file.content]))
+  } finally {
+    await index.deleteIndex()
+  }
+}
+
+test('Pagefind prefers current editions, groups versions and filters a mounted preview', async (t) => {
+  const { input, result, page, requests } = await preview(t, {
+    mount: '/preview/42', siteUrl: 'https://public.example/docs/', pagefind: await pagefindBundle(),
+  })
+  assert.equal(await page.locator('script[src*="lunr"]').count(), 0)
+  await input.fill('BiCGStab')
+  const titles = page.locator('.search-result-item h4 a')
+  assert.equal(await titles.first().innerText(), 'Krylov <methods>')
+  assert.equal(await titles.count(), 2)
+  assert.equal(await result.first().getAttribute('href'), origin + '/preview/42/math/2.0/solver.html')
+  assert.equal(await page.locator('.search-versions a').getAttribute('href'), origin + '/preview/42/math/1.0/solver.html')
+  assert.equal(await page.locator('.search-current').innerText(), '2.0 · Latest')
+  assert.match(await page.locator('mark').first().innerText(), /BiCGStab/i)
+  await page.getByLabel('Version').selectOption('version:1.0')
+  await page.locator('a[href$="/math/1.0/solver.html"]').waitFor()
+  assert.equal(await titles.count(), 1)
+  await page.getByLabel('Manual').selectOption('retired')
+  await page.getByText('No results', { exact: false }).waitFor()
+  await page.getByLabel('Version').selectOption('archive')
+  await page.locator('a[href$="/retired/latest/solver.html"]').waitFor()
+  assert.equal(requests.filter((name) => name.endsWith('/pagefind.js')).length, 1)
+  await input.press('Escape')
+  assert.equal(await page.locator('.search-results').isVisible(), false)
+})
+
+test('Pagefind falls back to navigation when its bundle is missing', async (t) => {
+  const { input, result, requests, page } = await preview(t, { mount: '', pagefind: new Map() })
+  await input.fill('trees')
+  assert.equal(await result.textContent(), 'Decision trees')
+  assert.match(await page.locator('.search-results-header').innerText(), /navigation titles/)
+  assert.deepEqual(requests, ['/pagefind/pagefind.js'])
+})
+
+test('Pagefind cancels an abandoned search and does not reopen a dismissed panel', async (t) => {
+  const { input, page, requests } = await preview(t, { mount: '', pagefind: await pagefindBundle() })
+  await input.fill('BiCGStab')
+  await input.press('Escape')
+  await page.waitForTimeout(200)
+  assert.deepEqual(requests, [])
+  assert.equal(await page.locator('.search-results').isVisible(), false)
+  await input.fill('absent')
+  await input.fill('Krylov')
+  await page.locator('.search-current').waitFor()
+  await input.press('ArrowDown')
+  assert.equal(await page.evaluate(() => document.activeElement.pathname), '/math/2.0/solver.html')
+  await page.keyboard.press('Escape')
+  assert.equal(await page.locator('.search-results').isVisible(), false)
 })

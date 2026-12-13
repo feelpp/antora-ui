@@ -1,15 +1,60 @@
 = Search Setup
 :page-layout: default
 
-The shared UI searches page titles and text with Lunr.js.
-The first query of at least two characters requests the index.
-Up to ten matching pages appear in the menu.
-If the index is missing, empty or unreadable, the menu identifies matches from the current navigation titles.
-That fallback only covers links in the displayed navigation.
+The shared UI supports Pagefind for large, versioned manuals and uses Lunr by default.
+Both load search data on the first query of at least two characters.
+If the search files cannot load, the menu falls back to the current navigation titles.
 
-== Generate the index with Antora
+== Search multiple versions with Pagefind
 
-Install `@feelpp/antora-extensions@1.0.0` alongside Antora in the documentation repository.
+Use UI v0.57.0 or later and install @feelpp/antora-extensions 1.1.0 or later.
+Keep a single registration in the playbook.
+
+[source,yaml]
+----
+antora:
+  extensions:
+    - require: '@feelpp/antora-extensions'
+      pagefind: true
+----
+
+Antora builds a full-text index and publishes it under `pagefind/`.
+Deploy that entire directory with the site.
+The browser fetches only the search fragments it needs.
+No hosted search service or API key is required.
+
+Try a query that occurs in several editions.
+*Latest first* lists matching pages from the current edition of each manual before archive matches.
+The manual selector narrows the search to one component.
+Use the version selector to search the current edition, the archives or a named version.
+Click a title to jump to the relevant section.
+*Other versions* links to the same page in other editions, where the wording may differ.
+
+For an aggregated site with retired components, replace the registration above with this example.
+
+[source,yaml]
+----
+antora:
+  extensions:
+    - require: '@feelpp/antora-extensions'
+      pagefind:
+        archive_components: [toolboxes-old, cases-old]
+        force_language: en
+----
+
+Each component has its own latest version.
+The `archive_components` list keeps a retired manual in the archives even when its version is named `latest`.
+Leave out `force_language` to build a separate index for each language.
+A site that generates notebooks through a separate collector can also set `jupyter: false` alongside `pagefind`.
+
+Verify the build by opening a nested page and searching for a term deep in an article.
+Check the request to `pagefind/pagefind-entry.json` under the site root and follow an older version link.
+If the site overrides `footer-scripts.hbs`, pass `data-search="pagefind"` on `#site-script`
+when `env.SITE_PAGEFIND` is set, and omit the Lunr and DocSearch scripts in that case.
+
+== Generate the Lunr index with Antora
+
+Install `@feelpp/antora-extensions@1.1.0` alongside Antora in the documentation repository.
 Check the `antora.extensions` list in `site.yml`.
 If the package is already registered for Jupyter or listings, keep that entry and its settings.
 One registration also enables search.
@@ -80,7 +125,7 @@ When overriding `footer-scripts.hbs`, preserve `data-site-root-path` and `data-s
 == Algolia DocSearch
 
 Sites that use Algolia provide credentials under `site.keys` in their playbook.
-With a DocSearch API key the UI skips Lunr initialization and the index request.
+When Pagefind is disabled, a DocSearch API key selects DocSearch and skips Lunr initialization.
 
 [source,yaml]
 ----
