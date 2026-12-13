@@ -775,6 +775,11 @@
   align-items: flex-end;
 }
 
+.doc .dynamic-py-figure {
+  margin-inline: 0;
+}
+
+.doc .dynamic-py-figure img,
 .doc .imageblock img,
 .doc .imageblock object,
 .doc .imageblock svg,
