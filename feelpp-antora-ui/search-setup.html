@@ -119,9 +119,11 @@ MathJax.Hub.Config({
     <div id="topbar-nav" class="navbar-menu">
       <div class="navbar-end">
         <div class="navbar-item search hide-for-print">
-          <form class="search">
-            <i class="fa-solid fa-search"></i>
-            <input type="text" placeholder="Search Feel++ Project" class="query" id="search-query">
+          <form class="search" role="search">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <circle cx="10" cy="10" r="7"/><path d="M15 15l6 6"/>
+            </svg>
+            <input type="text" placeholder="Search Feel++ Project" class="query" id="search-query" aria-label="Search documentation" autocomplete="off">
           </form>
         </div>
         <div class="navbar-item has-dropdown is-hoverable">
@@ -381,19 +383,73 @@ MathJax.Hub.Config({
 <div id="preamble">
 <div class="sectionbody">
 <div class="paragraph">
-<p>The shared UI searches page titles and text with Lunr.js.
-The first query of at least two characters requests the index.
-Up to ten matching pages appear in the menu.
-If the index is missing, empty or unreadable, the menu identifies matches from the current navigation titles.
-That fallback only covers links in the displayed navigation.</p>
+<p>The shared UI supports Pagefind for large, versioned manuals and uses Lunr by default.
+Both load search data on the first query of at least two characters.
+If the search files cannot load, the menu falls back to the current navigation titles.</p>
 </div>
 </div>
 </div>
 <div class="sect1">
-<h2 id="_generate_the_index_with_antora"><a class="anchor" href="#_generate_the_index_with_antora"></a>1. Generate the index with Antora</h2>
+<h2 id="_search_multiple_versions_with_pagefind"><a class="anchor" href="#_search_multiple_versions_with_pagefind"></a>1. Search multiple versions with Pagefind</h2>
 <div class="sectionbody">
 <div class="paragraph">
-<p>Install <code>@feelpp/antora-extensions@1.0.0</code> alongside Antora in the documentation repository.
+<p>Use UI v0.57.0 or later and install @feelpp/antora-extensions 1.1.0 or later.
+Keep a single registration in the playbook.</p>
+</div>
+<div class="listingblock">
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-yaml hljs" data-lang="yaml">antora:
+  extensions:
+    - require: '@feelpp/antora-extensions'
+      pagefind: true</code></pre>
+</div>
+</div>
+<div class="paragraph">
+<p>Antora builds a full-text index and publishes it under <code>pagefind/</code>.
+Deploy that entire directory with the site.
+The browser fetches only the search fragments it needs.
+No hosted search service or API key is required.</p>
+</div>
+<div class="paragraph">
+<p>Try a query that occurs in several editions.
+<strong>Latest first</strong> lists matching pages from the current edition of each manual before archive matches.
+The manual selector narrows the search to one component.
+Use the version selector to search the current edition, the archives or a named version.
+Click a title to jump to the relevant section.
+<strong>Other versions</strong> links to the same page in other editions, where the wording may differ.</p>
+</div>
+<div class="paragraph">
+<p>For an aggregated site with retired components, replace the registration above with this example.</p>
+</div>
+<div class="listingblock">
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-yaml hljs" data-lang="yaml">antora:
+  extensions:
+    - require: '@feelpp/antora-extensions'
+      pagefind:
+        archive_components: [toolboxes-old, cases-old]
+        force_language: en</code></pre>
+</div>
+</div>
+<div class="paragraph">
+<p>Each component has its own latest version.
+The <code>archive_components</code> list keeps a retired manual in the archives even when its version is named <code>latest</code>.
+Leave out <code>force_language</code> to build a separate index for each language.
+A site that generates notebooks through a separate collector can also set <code>jupyter: false</code> alongside <code>pagefind</code>.</p>
+</div>
+<div class="paragraph">
+<p>Verify the build by opening a nested page and searching for a term deep in an article.
+Check the request to <code>pagefind/pagefind-entry.json</code> under the site root and follow an older version link.
+If the site overrides <code>footer-scripts.hbs</code>, pass <code>data-search="pagefind"</code> on <code>#site-script</code>
+when <code>env.SITE_PAGEFIND</code> is set, and omit the Lunr and DocSearch scripts in that case.</p>
+</div>
+</div>
+</div>
+<div class="sect1">
+<h2 id="_generate_the_lunr_index_with_antora"><a class="anchor" href="#_generate_the_lunr_index_with_antora"></a>2. Generate the Lunr index with Antora</h2>
+<div class="sectionbody">
+<div class="paragraph">
+<p>Install <code>@feelpp/antora-extensions@1.1.0</code> alongside Antora in the documentation repository.
 Check the <code>antora.extensions</code> list in <code>site.yml</code>.
 If the package is already registered for Jupyter or listings, keep that entry and its settings.
 One registration also enables search.</p>
@@ -440,7 +496,7 @@ Set <code>debug: true</code> for extraction diagnostics.</p>
 </div>
 </div>
 <div class="sect1">
-<h2 id="_check_deployment_paths"><a class="anchor" href="#_check_deployment_paths"></a>2. Check deployment paths</h2>
+<h2 id="_check_deployment_paths"><a class="anchor" href="#_check_deployment_paths"></a>3. Check deployment paths</h2>
 <div class="sectionbody">
 <div class="paragraph">
 <p>Set <code>site.url</code> to the public URL, including any project path.
@@ -487,7 +543,7 @@ The client accepts those as well.</p>
 </div>
 </div>
 <div class="sect1">
-<h2 id="_verify_the_result"><a class="anchor" href="#_verify_the_result"></a>3. Verify the result</h2>
+<h2 id="_verify_the_result"><a class="anchor" href="#_verify_the_result"></a>4. Verify the result</h2>
 <div class="sectionbody">
 <div class="olist arabic">
 <ol class="arabic">
@@ -508,11 +564,11 @@ The client accepts those as well.</p>
 </div>
 </div>
 <div class="sect1">
-<h2 id="_algolia_docsearch"><a class="anchor" href="#_algolia_docsearch"></a>4. Algolia DocSearch</h2>
+<h2 id="_algolia_docsearch"><a class="anchor" href="#_algolia_docsearch"></a>5. Algolia DocSearch</h2>
 <div class="sectionbody">
 <div class="paragraph">
 <p>Sites that use Algolia provide credentials under <code>site.keys</code> in their playbook.
-With a DocSearch API key the UI skips Lunr initialization and the index request.</p>
+When Pagefind is disabled, a DocSearch API key selects DocSearch and skips Lunr initialization.</p>
 </div>
 <div class="listingblock">
 <div class="content">
