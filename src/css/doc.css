@@ -952,6 +952,33 @@
   margin-top: 0.5rem;
 }
 
+.doc .ulist.manpage-authors {
+  color: var(--color-gray-70);
+  font-size: 0.9em;
+  line-height: 1.5;
+}
+
+.doc .manpage-authors ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1.5rem;
+}
+
+.doc .manpage-authors li {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.doc .manpage-authors li + li {
+  margin-top: 0;
+}
+
+.doc .manpage-authors a {
+  display: inline-block;
+  max-width: 100%;
+  font-weight: var(--body-font-weight-bold);
+}
+
 .doc .ulist .listingblock,
 .doc .olist .listingblock,
 .doc .admonitionblock .listingblock {
