@@ -1,8 +1,44 @@
 # Site search
 
-Use the shared UI bundle on every site. By default, the first query of at least two characters loads `search-index.json` from the root of **that Antora build**. The UI shows up to ten results. If the file is missing, empty or unreadable, the UI searches the current navigation titles and labels those results. Sites with Algolia DocSearch credentials use DocSearch instead.
+Use the shared UI bundle on every site. By default, the first query of at least two characters loads `search-index.json` from the root of **that Antora build**. The UI shows up to ten results. If the file is missing, empty or unreadable, the UI searches the current navigation titles and labels those results. Sites with Algolia DocSearch credentials use DocSearch unless Pagefind is explicitly enabled.
 
-## Enable page content search
+## Full-text search with Pagefind
+
+For a large manual, install `@feelpp/antora-extensions@1.1.0` or later and use
+the Feel++ UI bundle from v0.57.0 or later. A single registration selects
+Pagefind for both the generator and the search box.
+
+```yaml
+antora:
+  extensions:
+    - require: '@feelpp/antora-extensions'
+      pagefind: true
+```
+
+Publish the complete `pagefind/` directory alongside the HTML. The browser
+loads its search module on the first query of at least two characters.
+The **Latest first** setting searches the current edition of each manual
+before showing matches from the archives. Results link to the matching section
+and offer other editions of the same Antora page. An edition link opens that
+page even if the search term occurs only in another version.
+
+Use the manual selector to restrict results to one component. The version
+selector offers current editions, archives and individual numbered versions.
+For a retired component whose own newest version is still named `latest`,
+replace `pagefind: true` with the following mapping.
+
+```yaml
+      pagefind:
+        archive_components: [toolboxes-old, cases-old]
+```
+
+A custom `footer-scripts.hbs` should pass `data-search="pagefind"` on
+`#site-script` when `env.SITE_PAGEFIND` is set and skip the Lunr and
+DocSearch scripts. Without this setting, the default search behavior below
+continues to apply. If the Pagefind files cannot load, users can still
+search the current navigation titles.
+
+## Enable Lunr page content search
 
 Install `@feelpp/antora-extensions` in the documentation repository and register it **once** in the Antora playbook. An existing registration for Jupyter or listings with version 1.0.0 already enables the indexer. Keep its other options.
 
