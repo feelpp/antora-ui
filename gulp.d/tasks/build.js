@@ -5,6 +5,7 @@ const browserify = require('browserify')
 const buffer = require('vinyl-buffer')
 const concat = require('gulp-concat')
 const cssnano = require('cssnano')
+const esbuild = require('esbuild')
 const fs = require('fs-extra')
 const imagemin = require('gulp-imagemin')
 const merge = require('merge-stream')
@@ -59,6 +60,23 @@ module.exports = (src, dest, preview) => () => {
   ]
 
   return merge(
+    // Keep WebGL and the VTK readers out of site.js and off pages without scenes.
+    vfs.src('viewer/scene.js', { read: false, base: '.' })
+      .pipe(map((file, enc, next) => {
+        esbuild.build({
+          entryPoints: [file.path],
+          bundle: true,
+          format: 'esm',
+          target: 'es2020',
+          minify: !preview,
+          legalComments: 'inline',
+          write: false,
+        }).then(({ outputFiles }) => {
+          file.path = ospath.join(file.base, 'js', 'vtk-scene.js')
+          file.contents = Buffer.from(outputFiles[0].contents)
+          next(null, file)
+        }, next)
+      })),
     vfs
       .src('ui.yml', { ...opts, allowEmpty: true }),
     vfs
