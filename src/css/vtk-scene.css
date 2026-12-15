@@ -1,0 +1,194 @@
+.doc .simulation-view {
+  --sim-border: #cfdae3;
+  --sim-muted: #486276;
+  --sim-ink: #14324a;
+  --sim-accent: #006a72;
+
+  margin: 1.4rem 0 0.6rem;
+  border: 1px solid var(--sim-border);
+  border-radius: 0.65rem;
+  overflow: hidden;
+  color: var(--sim-ink);
+  background: white;
+  font: normal 0.8rem/1.35 "Source Sans Pro", sans-serif;
+}
+
+.doc .simulation-view:fullscreen {
+  display: flex;
+  flex-direction: column;
+  border-radius: 0;
+  margin: 0;
+}
+
+.doc .simulation-view p {
+  margin: 1rem;
+}
+
+.doc .sim-head,
+.doc .sim-actions,
+.doc .sim-controls,
+.doc .sim-ticks {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.doc .sim-head {
+  padding: 0.75rem 1rem;
+  border-bottom: 1px solid var(--sim-border);
+}
+
+.doc .sim-head strong {
+  font-size: 0.95rem;
+  color: var(--sim-ink);
+}
+
+.doc .sim-time {
+  color: var(--sim-muted);
+}
+
+.doc .sim-actions {
+  margin-left: auto;
+  gap: 0.25rem;
+}
+
+.doc .simulation-view button,
+.doc .simulation-view select {
+  color: var(--sim-ink);
+  background-color: white;
+  border: 1px solid var(--sim-border);
+  padding: 0.25rem 0.5rem;
+  border-radius: 0.35rem;
+  font: inherit;
+  font-size: 0.77rem;
+  min-height: 2rem;
+  max-width: 100%;
+  cursor: pointer;
+}
+
+.doc .simulation-view button:hover,
+.doc .simulation-view button[aria-pressed="true"] {
+  background: #e0f3f0;
+  border-color: var(--sim-accent);
+  color: #05494f;
+}
+
+.doc .simulation-view :focus-visible {
+  outline: 2px solid #1669ae;
+  outline-offset: -2px;
+}
+
+.doc .sim-canvas {
+  position: relative;
+  height: clamp(14rem, 32vw, 25rem);
+  flex: 1;
+  background: #f6f9fc;
+}
+
+.doc .sim-canvas canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  cursor: grab;
+}
+
+.doc .sim-canvas canvas:active {
+  cursor: grabbing;
+}
+
+.doc .sim-controls {
+  gap: 0.8rem 1rem;
+  padding: 0.85rem 1rem 0.6rem;
+  border-top: 1px solid var(--sim-border);
+}
+
+.doc .sim-field,
+.doc .sim-warp {
+  display: block;
+  margin: 0;
+  color: var(--sim-muted);
+  font-size: 0.76rem;
+  font-weight: 600;
+  min-width: 0;
+}
+
+.doc .sim-field {
+  flex: 1 1 11rem;
+}
+
+.doc .sim-field select,
+.doc .sim-warp input {
+  display: block;
+  width: 100%;
+  margin: 0.2rem 0 0;
+  font-weight: 400;
+}
+
+.doc .sim-field select:disabled {
+  opacity: 1;
+  cursor: default;
+}
+
+.doc .sim-warp {
+  flex: 1 1 8rem;
+}
+
+.doc .sim-warp span {
+  float: right;
+  font-variant-numeric: tabular-nums;
+  color: var(--sim-accent);
+}
+
+.doc .sim-warp input {
+  height: 2rem;
+  cursor: pointer;
+}
+
+.doc .sim-legend {
+  flex: 1.25 1 10rem;
+}
+
+.doc .sim-ramp {
+  height: 0.65rem;
+  border-radius: 0.18rem;
+}
+
+.doc .sim-ticks {
+  justify-content: space-between;
+  font-size: 0.73rem;
+  font-variant-numeric: tabular-nums;
+  padding-top: 0.25rem;
+}
+
+.doc .sim-help {
+  font-size: 0.72rem;
+  color: var(--sim-muted);
+  text-align: center;
+  padding: 0 1rem 0.7rem;
+}
+
+@media (max-width: 36rem) {
+  .doc .sim-actions {
+    margin: 0;
+    width: 100%;
+  }
+
+  .doc .sim-actions button {
+    flex: auto;
+    font-size: 0.71rem;
+    padding: 0.2rem;
+  }
+
+  .doc .sim-field,
+  .doc .sim-legend,
+  .doc .sim-warp {
+    flex-basis: 100%;
+  }
+}
+
+@media print {
+  .doc .simulation-view {
+    display: none;
+  }
+}

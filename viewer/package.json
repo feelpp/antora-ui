@@ -1,0 +1,10 @@
+{
+  "name": "@feelpp/simulation-viewer",
+  "private": true,
+  "version": "0.1.0",
+  "dependencies": {
+    "@kitware/vtk.js": "38.2.20",
+    "autoprefixer": "^10.4.7",
+    "fflate": "0.8.4"
+  }
+}

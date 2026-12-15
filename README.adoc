@@ -165,6 +165,29 @@ If you need to include source maps in the bundle, you can do so by setting the `
 
 In this case, the bundle will include the source maps, which can be used for debugging your production site.
 
+== Interactive simulation results
+
+Give a standalone scene download the `vtk-scene` role.
+For example, the following link displays the reference cantilever.
+
+[source,asciidoc]
+----
+https://girder.math.unistra.fr/api/v1/file/6b20c6952db54981c18bb9ba/download[Download the cantilever scene (.vtkjs),role=vtk-scene]
+----
+
+The site loads the WebGL viewer when the link approaches the viewport.
+Keep a short interpretation and a static alternative on the page.
+The link remains available when JavaScript, WebGL or the data server is unavailable.
+Remote files must allow anonymous cross-origin reads.
+
+The viewer reads a single triangulated surface from the Feel++ scene exporter.
+Its `index.json` includes a `feelpp` description with field names, units, point or cell associations and optional time and deformation settings.
+The slider changes only the geometry. The legend always shows the original field values.
+Focus the canvas to rotate with the arrow keys, zoom with `+` or `-` and reset with Home.
+Existing `[vtkjs]` blocks continue to use the original reader.
+
+Run `npm run build:ui` and `npm test` with Chromium installed to test the bundled viewer with a small offline surface.
+
 == Search
 
 The UI uses Lunr.js to search the current site's page titles and content.
