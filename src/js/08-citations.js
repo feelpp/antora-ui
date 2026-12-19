@@ -62,16 +62,26 @@
   window.addEventListener('resize', position)
   document.addEventListener('scroll', position, true)
 
-  // Galleries can collapse on load after the browser has started a fragment jump.
+  // Galleries and fonts can change the layout after a fragment jump.
+  // Keep the initial citation in view only until the reader takes control.
   window.addEventListener('load', function () {
-    if (!window.location.hash) return
-    window.requestAnimationFrame(function () {
-      window.requestAnimationFrame(function () {
-        if (active && active === document.activeElement && active.matches(':target')) {
-          active.scrollIntoView({ block: 'center', behavior: 'instant' })
-        }
-      })
+    var target = document.querySelector('.doc a.citation:target')
+    if (!target || !window.ResizeObserver) return
+    var events = ['keydown', 'pointerdown', 'wheel', 'touchstart']
+    var observer = new window.ResizeObserver(function () {
+      if (target !== document.activeElement) return stop()
+      target.scrollIntoView({ block: 'center', behavior: 'instant' })
+      position()
     })
+    observer.observe(target.closest('.doc'))
+    target.addEventListener('blur', stop)
+    events.forEach(function (name) { window.addEventListener(name, stop, true) })
+
+    function stop () {
+      observer.disconnect()
+      target.removeEventListener('blur', stop)
+      events.forEach(function (name) { window.removeEventListener(name, stop, true) })
+    }
   })
 
   function show (link, entry) {

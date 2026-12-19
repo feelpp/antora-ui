@@ -109,18 +109,24 @@ test('opening a citation fragment keeps the link visible when a gallery collapse
   await page.route('https://example.org/paper', (route) => route.fulfill({
     contentType: 'text/html',
     body: `<!doctype html><button class="nav-toggle"></button><div class="nav-container"><nav class="nav"></nav></div>
-      <article class="doc" style="height:3000px">
+      <article class="doc" style="padding-bottom:1600px">
         <div id="gallery" style="height:1600px"></div>
         <a class="citation" id="cite-a-1" href="#ref-a">[1]</a>
         <ol class="references"><li id="ref-a">Paper</li></ol>
       </article>
       <script src="/site.js"></script>
-      <script>window.addEventListener('load', () => { document.querySelector('#gallery').style.height = '240px' })</script>`,
+      `,
   }))
   await page.goto('https://example.org/paper#cite-a-1')
+  await page.waitForFunction(() => window.scrollY > 900)
+  await page.locator('#gallery').evaluate((el) => { el.style.height = '240px' })
   await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))))
   const box = await first.boundingBox()
   assert.ok(box.y >= 0 && box.y + box.height <= 640)
   await first.hover()
   assert.match(await tip.innerText(), /Paper/)
+  await page.keyboard.press('Escape')
+  await page.locator('#gallery').evaluate((el) => { el.style.height = '1600px' })
+  await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))))
+  assert.equal(await page.evaluate(() => window.scrollY), 0)
 })
