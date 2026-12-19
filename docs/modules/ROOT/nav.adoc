@@ -5,6 +5,7 @@
 * UI Element Styles
 ** xref:style-guide.adoc[Style Guide]
 ** xref:inline-text-styles.adoc[Inline Text]
+** xref:citations.adoc[Citation Previews]
 ** xref:admonition-styles.adoc[Admonitions]
 ** xref:dynamic-processor.adoc[Dynamic Processor]
 ** xref:source-highlighting.adoc[Source Highlighting]

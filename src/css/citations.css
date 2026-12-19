@@ -1,0 +1,82 @@
+@media screen {
+  .doc a.citation[href^="#ref-"] {
+    background: var(--color-brand-blue-tint);
+    border-radius: 0.35em;
+    box-shadow: inset 0 0 0 1px #98bfe9;
+    color: #093e78;
+    font-weight: var(--body-font-weight-bold);
+    padding: 0.1em 0.32em;
+    scroll-margin-top: calc(var(--toc-top) + 1rem);
+    text-decoration: none;
+    overflow-wrap: anywhere;
+  }
+
+  .doc a.citation[href^="#ref-"]:hover,
+  .doc a.citation[href^="#ref-"]:focus,
+  .doc a.citation[href^="#ref-"]:target {
+    background: var(--link_hover-font-color);
+    box-shadow: none;
+    color: white;
+  }
+
+  .doc a.citation:focus-visible,
+  .doc a.citation:target {
+    outline: 2px solid var(--link-font-color);
+    outline-offset: 2px;
+  }
+
+  .citation-preview {
+    background: white;
+    border: 1px solid #bfd4e9;
+    border-top: 3px solid var(--link-font-color);
+    border-radius: 0.5rem;
+    box-shadow: 0 6px 24px rgba(14, 47, 86, 0.18);
+    box-sizing: border-box;
+    color: #20344b;
+    font-size: 0.9375rem;
+    line-height: 1.5;
+    max-width: calc(100% - 24px);
+    overflow: auto;
+    overflow-wrap: anywhere;
+    padding: 0.8rem 1rem;
+    position: fixed;
+    width: 25rem;
+    z-index: var(--z-index-page-version-menu);
+  }
+
+  .citation-preview strong,
+  .citation-preview span {
+    display: block;
+    color: var(--link_hover-font-color);
+    font-size: 0.875rem;
+  }
+
+  .citation-preview strong {
+    margin-bottom: 0.3rem;
+  }
+
+  .citation-preview span {
+    margin-top: 0.4rem;
+  }
+}
+
+@media screen and (orientation: landscape) and (max-height: 480px) {
+  .citation-preview {
+    font-size: 0.875rem;
+    line-height: 1.35;
+    padding: 0.5rem 0.75rem;
+    width: 42rem;
+  }
+
+  .citation-preview strong,
+  .citation-preview span {
+    display: inline;
+    margin: 0 0.5em;
+  }
+}
+
+@media print {
+  .citation-preview {
+    display: none;
+  }
+}
