@@ -84,3 +84,8 @@ Here's an example:
 Let's add some #highlight# to it.
 
 If you want to override the browser styles, you'll need to define properties on the `mark` selector in the stylesheet for your UI.
+
+== Bibliographic citations
+
+Hover over a blue citation number or focus it with the keyboard to read the reference in place.
+Try the xref:citations.adoc[Cahn–Hilliard example] and learn how to cite the same paper twice.

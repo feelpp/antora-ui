@@ -1,0 +1,83 @@
+= Citation Previews
+:page-layout: default
+
+Hover over either blue citation below to read the full reference without leaving the paragraph.
+Both numbers point to the same paper.
+The second citation adds a page number.
+
+== Try it with Cahn–Hilliard
+
+// Use the extension's HTML contract so the example also works in a standalone UI build.
+++++
+<p>The squared composition gradient contributes to the interfacial free energy
+<a class="citation" id="cite-cahnHilliard1958-1" href="#ref-cahnHilliard1958">[1]</a>.
+Cahn and Hilliard introduce this model in the opening of their paper
+<a class="citation" id="cite-cahnHilliard1958-2" href="#ref-cahnHilliard1958">[1, p. 258]</a>.</p>
+++++
+
+* *Mouse* — Move from the number into the preview to read or select its text. Click the number to jump to the reference.
+* *Keyboard* — Press kbd:[Tab] to focus a number, kbd:[Esc] to dismiss the preview or kbd:[Enter] to follow the link.
+* *Touch* — Tap once to preview, then tap the same number again to follow it. Tap elsewhere to dismiss.
+
+Use the two return arrows below to jump back to each occurrence.
+The blue outline marks the citation you returned to.
+
+++++
+<ol class="references">
+  <li id="ref-cahnHilliard1958"><p>Cahn JW, Hilliard JE. Free Energy of a Nonuniform System. I. Interfacial Free Energy. The Journal of Chemical Physics. 1958 Feb 1;28(2):258–67.
+    <a href="https://doi.org/10.1063/1.1744102">doi:10.1063/1.1744102</a>
+    <a data-pagefind-ignore href="#cite-cahnHilliard1958-1" aria-label="Return to citation 1, occurrence 1">↩ 1</a>
+    <a data-pagefind-ignore href="#cite-cahnHilliard1958-2" aria-label="Return to citation 1, occurrence 2">↩ 2</a></p></li>
+</ol>
+++++
+
+== Write the page
+
+Use the stable ID of the work in the component's CSL JSON file.
+Add an optional locator inside the brackets and place the references macro once, on a line of its own.
+
+[source,asciidoc]
+----
+The squared composition gradient contributes to the interfacial free energy cite:cahnHilliard1958[].
+Cahn and Hilliard introduce this model in the opening of their paper cite:cahnHilliard1958[p. 258].
+
+== References
+
+references::[]
+----
+
+The extension numbers works in order of first appearance and generates one return link per occurrence.
+Authors do not need to copy HTML or repeat the reference in a tooltip.
+
+== Enable citations in a site
+
+Use a UI bundle containing citation previews and a build of `@feelpp/asciidoctor-extensions` that exports `src/citations`.
+Check the installed package in each site before publishing a shared component.
+
+[source,sh]
+----
+node -p "require.resolve('@feelpp/asciidoctor-extensions/src/citations')"
+----
+
+Append this entry to the existing Asciidoctor extensions in each playbook that renders the component.
+
+[source,yaml]
+----
+asciidoc:
+  extensions:
+    - '@feelpp/asciidoctor-extensions/src/citations'
+----
+
+Keep the reviewed CSL JSON array at `modules/ROOT/partials/references.csl.json` beside the component's other partials.
+For this example the record needs the ID `cahnHilliard1958`.
+The extension resolves the file for the page's component and version at build time.
+The browser reads the matching list item on the page, including its DOI or source URL, without contacting Zotero.
+
+== Check the result
+
+If the macro appears literally, check the extension registration and the installed package.
+If the numbers work as links but have no preview, check which UI bundle the page loaded and whether JavaScript is enabled.
+The UI matches an `a.citation` link such as `#ref-cahnHilliard1958` to an item with that ID in `ol.references`.
+This guide uses that HTML directly so its live example works without a separate bibliography build.
+Without JavaScript the links and return arrows still work.
+Printing keeps the references and omits the preview.
