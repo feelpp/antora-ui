@@ -56,9 +56,23 @@
     if (event.key === 'Escape') hide()
   })
   preview.addEventListener('pointerenter', function () { clearTimeout(timer) })
-  preview.addEventListener('pointerleave', scheduleHide)
+  preview.addEventListener('pointerleave', function (event) {
+    if (event.pointerType !== 'touch') scheduleHide()
+  })
   window.addEventListener('resize', position)
   document.addEventListener('scroll', position, true)
+
+  // Galleries can collapse on load after the browser has started a fragment jump.
+  window.addEventListener('load', function () {
+    if (!window.location.hash) return
+    window.requestAnimationFrame(function () {
+      window.requestAnimationFrame(function () {
+        if (active && active === document.activeElement && active.matches(':target')) {
+          active.scrollIntoView({ block: 'center', behavior: 'instant' })
+        }
+      })
+    })
+  })
 
   function show (link, entry) {
     clearTimeout(timer)

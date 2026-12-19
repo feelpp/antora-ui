@@ -88,9 +88,39 @@ test('touch previews on first tap and follows on second tap', async (t) => {
   await first.tap()
   await tip.waitFor()
   assert.equal(await page.evaluate(() => location.hash), '')
+  for (const [width, height] of [[320, 568], [844, 390]]) {
+    await page.setViewportSize({ width, height })
+    await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))))
+    const box = await tip.boundingBox()
+    assert.ok(box.x >= 0 && box.x + box.width <= width && box.y > 0 && box.y + box.height <= height)
+    assert.ok(await tip.evaluate((el) => el.scrollWidth <= el.clientWidth))
+  }
+  await page.setViewportSize({ width: 360, height: 640 })
   await page.touchscreen.tap(200, 400)
   await tip.waitFor({ state: 'hidden' })
   await first.tap()
   await first.tap()
   assert.equal(await page.evaluate(() => location.hash), '#ref-a')
+})
+
+test('opening a citation fragment keeps the link visible when a gallery collapses on load', async (t) => {
+  const { page, first, tip } = await fixture(t)
+  await page.route('https://example.org/site.js', (route) => route.fulfill({ path: resolve(assets, 'js/site.js') }))
+  await page.route('https://example.org/paper', (route) => route.fulfill({
+    contentType: 'text/html',
+    body: `<!doctype html><button class="nav-toggle"></button><div class="nav-container"><nav class="nav"></nav></div>
+      <article class="doc" style="height:3000px">
+        <div id="gallery" style="height:1600px"></div>
+        <a class="citation" id="cite-a-1" href="#ref-a">[1]</a>
+        <ol class="references"><li id="ref-a">Paper</li></ol>
+      </article>
+      <script src="/site.js"></script>
+      <script>window.addEventListener('load', () => { document.querySelector('#gallery').style.height = '240px' })</script>`,
+  }))
+  await page.goto('https://example.org/paper#cite-a-1')
+  await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))))
+  const box = await first.boundingBox()
+  assert.ok(box.y >= 0 && box.y + box.height <= 640)
+  await first.hover()
+  assert.match(await tip.innerText(), /Paper/)
 })
