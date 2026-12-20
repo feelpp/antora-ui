@@ -44,6 +44,44 @@ Use the `manuals` layout for every catalog and control what appears with `:page-
 :page-illustration: fa-solid fa-flask         // or image path
 ----
 
+== Group cards by topic
+
+Use the `topics` layout when readers choose a physical question before choosing an example or a benchmark.
+Give the gallery a list of topic tags in reading order.
+The following gallery shows flow along walls first and recirculation second.
+
+[source,asciidoc]
+----
+= Fluid studies
+:page-layout: manuals
+:page-cards-layout: topics
+:page-cards-tag: ducts, vortices
+:page-cards-ducts-title: Walls and ducts
+:page-cards-vortices-title: Recirculation and swirl
+----
+
+Keep the study type and add a topic tag on each child page.
+The entire card links to the study.
+The short title and label below are optional and leave the page title and navigation unchanged.
+
+[source,asciidoc]
+----
+= Flow above an oscillating plate
+:page-tags: benchmark, ducts
+:page-cards-order: 1
+:page-card-title: Oscillating plate
+:page-card-label: Benchmark · Exact solution
+:page-illustration: plate/velocity.png
+:description: Compare the velocity profile with the analytical solution at five heights.
+----
+
+The gallery omits empty topics and uses the tag as the heading when no group title is set.
+Cards without illustrations start with their text.
+Use one topic tag per study to show it once.
+A study tagged with both `ducts` and `vortices` appears in both groups.
+The usual module and component filters still apply.
+Omit `page-cards-layout` to keep the default catalog.
+
 == Page Attributes for Manuals Layout
 
 Essential attributes for catalog pages:

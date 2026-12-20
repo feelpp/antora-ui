@@ -221,3 +221,22 @@ html.is-dark .doc table.tableblock.year-odd tbody tr:hover td {
     padding: 0.5rem 0.625rem;
   }
 }
+
+/* Keep wide data scrollable inside the table instead of scrolling the article. */
+@media screen and (max-width: 768px) {
+  .doc table.tableblock.stretch {
+    display: block;
+    max-width: 100%;
+    overflow-x: auto;
+  }
+
+  .doc table.tableblock.stretch th,
+  .doc table.tableblock.stretch td {
+    padding: 0.45rem 0.35rem;
+  }
+
+  .doc p.tableblock code {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+}
