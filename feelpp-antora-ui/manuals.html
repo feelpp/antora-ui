@@ -422,7 +422,51 @@ MathJax.Hub.Config({
 </div>
 </div>
 <div class="sect1">
-<h2 id="_page_attributes_for_manuals_layout"><a class="anchor" href="#_page_attributes_for_manuals_layout"></a>3. Page Attributes for Manuals Layout</h2>
+<h2 id="_group_cards_by_topic"><a class="anchor" href="#_group_cards_by_topic"></a>3. Group cards by topic</h2>
+<div class="sectionbody">
+<div class="paragraph">
+<p>Use the <code>topics</code> layout when readers choose a physical question before choosing an example or a benchmark.
+Give the gallery a list of topic tags in reading order.
+The following gallery shows flow along walls first and recirculation second.</p>
+</div>
+<div class="listingblock">
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-asciidoc hljs" data-lang="asciidoc">= Fluid studies
+:page-layout: manuals
+:page-cards-layout: topics
+:page-cards-tag: ducts, vortices
+:page-cards-ducts-title: Walls and ducts
+:page-cards-vortices-title: Recirculation and swirl</code></pre>
+</div>
+</div>
+<div class="paragraph">
+<p>Keep the study type and add a topic tag on each child page.
+The entire card links to the study.
+The short title and label below are optional and leave the page title and navigation unchanged.</p>
+</div>
+<div class="listingblock">
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-asciidoc hljs" data-lang="asciidoc">= Flow above an oscillating plate
+:page-tags: benchmark, ducts
+:page-cards-order: 1
+:page-card-title: Oscillating plate
+:page-card-label: Benchmark · Exact solution
+:page-illustration: plate/velocity.png
+:description: Compare the velocity profile with the analytical solution at five heights.</code></pre>
+</div>
+</div>
+<div class="paragraph">
+<p>The gallery omits empty topics and uses the tag as the heading when no group title is set.
+Cards without illustrations start with their text.
+Use one topic tag per study to show it once.
+A study tagged with both <code>ducts</code> and <code>vortices</code> appears in both groups.
+The usual module and component filters still apply.
+Omit <code>page-cards-layout</code> to keep the default catalog.</p>
+</div>
+</div>
+</div>
+<div class="sect1">
+<h2 id="_page_attributes_for_manuals_layout"><a class="anchor" href="#_page_attributes_for_manuals_layout"></a>4. Page Attributes for Manuals Layout</h2>
 <div class="sectionbody">
 <div class="paragraph">
 <p>Essential attributes for catalog pages:</p>
@@ -454,7 +498,7 @@ MathJax.Hub.Config({
 </div>
 </div>
 <div class="sect1">
-<h2 id="_attribute_reference"><a class="anchor" href="#_attribute_reference"></a>4. Attribute Reference</h2>
+<h2 id="_attribute_reference"><a class="anchor" href="#_attribute_reference"></a>5. Attribute Reference</h2>
 <div class="sectionbody">
 <div class="dlist">
 <dl>
@@ -499,7 +543,7 @@ MathJax.Hub.Config({
 </div>
 </div>
 <div class="sect1">
-<h2 id="_categoryaware_styling"><a class="anchor" href="#_categoryaware_styling"></a>5. Category‑Aware Styling</h2>
+<h2 id="_categoryaware_styling"><a class="anchor" href="#_categoryaware_styling"></a>6. Category‑Aware Styling</h2>
 <div class="sectionbody">
 <div class="paragraph">
 <p>Cards are tinted and badged by type. On catalog pages that appear as cards (i.e., a catalog-of-X listed inside another catalog), you can add a secondary category tag to recolor the Catalog card automatically while keeping the badge label as "Catalog".</p>
@@ -520,7 +564,7 @@ MathJax.Hub.Config({
 </div>
 </div>
 <div class="sect1">
-<h2 id="_font_awesome_icons"><a class="anchor" href="#_font_awesome_icons"></a>6. Font Awesome Icons</h2>
+<h2 id="_font_awesome_icons"><a class="anchor" href="#_font_awesome_icons"></a>7. Font Awesome Icons</h2>
 <div class="sectionbody">
 <div class="paragraph">
 <p>The system automatically detects Font Awesome classes by looking for the <code>fa-</code> prefix:</p>
@@ -540,7 +584,7 @@ MathJax.Hub.Config({
 </div>
 </div>
 <div class="sect1">
-<h2 id="_examples"><a class="anchor" href="#_examples"></a>7. Examples</h2>
+<h2 id="_examples"><a class="anchor" href="#_examples"></a>8. Examples</h2>
 <div class="sectionbody">
 <div class="paragraph">
 <p>See the <a href="catalogExample/catalog.html" class="xref page">catalog example</a> for a working demonstration of the manuals layout system.</p>
