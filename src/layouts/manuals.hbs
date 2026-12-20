@@ -24,7 +24,18 @@
         {{#with (get-attr @root.page 'cards-tag' 'manual') as |cardsTag|}}
           {{#with (get-attr @root.page 'cards-within-module' 'true') as |withinModuleStr|}}
             {{!-- Try the multi-tag helper which returns groups per tag --}}
-            {{#if (eq withinModuleStr 'false')}}
+            {{#if (eq (get-attr @root.page 'cards-layout' @root.page.asciidoc.attributes.page-cards-layout) 'topics')}}
+              {{#each (get-page-cards-multi @root.page cardsTag withinModuleStr)}}
+                <h2 class="topic-heading discrete">{{or title tag}}</h2>
+                <div class="topic-cards">
+                  {{#each pages}}
+                    {{#unless empty}}
+                      {{> page-card this topics=true}}
+                    {{/unless}}
+                  {{/each}}
+                </div>
+              {{/each}}
+            {{else if (eq withinModuleStr 'false')}}
               {{#with (get-page-cards-multi @root.page cardsTag false) as |groups|}}
                 {{#if groups.length}}
                   {{#each groups}}
