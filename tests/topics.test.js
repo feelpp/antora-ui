@@ -36,6 +36,8 @@ function gallery (attributes, contents = '') {
     study('Channel', 'case, ducts'),
     study('Plate', 'benchmark, ducts', {
       'page-card-title': 'Oscillating wall',
+      'page-card-keywords': 'plate.cfg Péclet',
+      'page-card-types': 'Results, Benchmarks',
       'page-card-label': 'Benchmark · Exact solution',
       'page-cards-order': 1,
       'page-illustration': 'speed.png',
@@ -99,4 +101,28 @@ test('topic cards are keyboard links and wide tables scroll inside the article',
       el.scrollWidth > el.clientWidth && window.getComputedStyle(el).overflowX === 'auto')
     assert.equal(scrollable, width === 320)
   }
+})
+test('optional topic filters combine aliases and file names without duplicating multi-category cards', async (t) => {
+  const browser = await chromium.launch()
+  t.after(() => browser.close())
+  const page = await browser.newPage({ viewport: { width: 320, height: 900 } })
+  await page.setContent(gallery({ 'cards-layout': 'topics', 'cards-filter': 'true', 'cards-keywords': 'Flow CFD' }))
+  await page.addStyleTag({ path: resolve(assets, 'css/site.css') })
+  await page.addScriptTag({ path: resolve(__dirname, '../src/js/16-topic-filter.js') })
+  const search = page.getByRole('searchbox')
+  const type = page.getByLabel('Filter by study type')
+  const count = page.locator('.topic-filter output')
+  await search.fill('CFD peclet plate.cfg')
+  assert.equal(await count.textContent(), '1 of 4 studies')
+  assert.equal(await page.locator('.topic-heading:visible').count(), 1)
+  for (const name of ['Results', 'Benchmarks']) {
+    await type.selectOption({ label: name })
+    assert.equal(await page.locator('.topic-cards a:visible').count(), 1)
+  }
+  await search.fill('cavity')
+  assert.match(await count.textContent(), /^0 of 4/)
+  await type.selectOption({ index: 0 })
+  assert.equal(await page.locator('.topic-cards a:visible').innerText(), 'Cavity')
+  await search.fill('')
+  assert.equal(await count.textContent(), '4 of 4 studies')
 })

@@ -65,6 +65,8 @@ function phaseArchive (change = () => {}) {
 }
 
 const studyLink = 'link:/data/index.json[Study data,role=study-view]'
+// A ZIP carries its creation time. Serve exactly the bytes used for the digest.
+const plateBytes = zipSync(plate)
 const guideRoot = resolve(__dirname, '../docs/modules/ROOT')
 const guide = readFileSync(resolve(guideRoot, 'pages/simulation-fields.adoc'), 'utf8')
 function guideIndex (file) {
@@ -79,7 +81,7 @@ async function setup (t, options = {}, source = studyLink + '\n\n' + studyLink, 
   const errors = []
   const loads = []
   page.on('pageerror', (err) => errors.push(err.message))
-  const files = { step: zipSync(step), plate: zipSync(plate) }
+  const files = { step: zipSync(step), plate: plateBytes }
   const runs = index || {
     steady: { title: 'Steady run', mean: 2, scene: asset('step', files.step) },
     transient: { scene: asset('plate', files.plate) },
@@ -112,6 +114,37 @@ async function setup (t, options = {}, source = studyLink + '\n\n' + studyLink, 
   return { page, first, toggle, select, ticks, files, runs, loads, errors }
 }
 
+test('comparison seeks to common physical times and preserves the time when changing runs', async (t) => {
+  const { first, toggle, files, runs, errors } = await setup(t, {}, studyLink, {})
+  function tracer (name, times) {
+    files[name] = zipSync({
+      'meta.json': json({
+        dimension: 2, nodes: 4, cells: 2,
+        columns: ['time', 'mass', 'retained_pct', 'l2', 'outflux', 'minimum', 'maximum'],
+        history: times.map((x) => [x, 1, 100, 1, 0, 0, 1]),
+      }),
+      'xyz.f32': points,
+      'cells.u32': ids(0, 1, 2, 0, 2, 3),
+      'fields.f32': floats(...times.flatMap((x) => [0, x, 1, x])),
+    })
+    return { title: name, dim: 2, group: 'square', scene: { ...asset(name, files[name]), format: 'tracer-1' } }
+  }
+  runs.fine = { ...tracer('fine', [0, 0.1, 0.2, 0.3]), compare: 'coarse' }
+  runs.coarse = tracer('coarse', [0, 0.2])
+  await toggle.click()
+  const slider = first.getByLabel('Saved time')
+  await slider.waitFor()
+  assert.equal(await first.locator('.sim-member').count(), 2)
+  assert.equal(await slider.getAttribute('max'), '1')
+  assert.equal(await slider.getAttribute('aria-valuetext'), 't = 0.2')
+  await first.locator('.sim-compare select').selectOption('')
+  await slider.waitFor()
+  assert.equal(await first.locator('.sim-member').count(), 0)
+  assert.equal(await slider.getAttribute('max'), '3')
+  assert.equal(await slider.inputValue(), '2')
+  assert.deepEqual(errors, [])
+})
+
 test('the guide mounts a viewer for each example outside the source listings', async (t) => {
   const { page, loads } = await setup(t, {}, guide)
   const links = page.locator('article a.study-view')
@@ -140,7 +173,7 @@ test('the guide mounts a viewer for each example outside the source listings', a
 test('the plate recipe drops the field for a probe archive and restores it on return', async (t) => {
   const index = guideIndex('plate')
   // Use the documented view and menu with a small local field fixture.
-  index['stokes-layer'].scene = { ...asset('plate', zipSync(plate)), format: 'plate-1' }
+  index['stokes-layer'].scene = { ...asset('plate', plateBytes), format: 'plate-1' }
   const { first, toggle, select, loads, errors } = await setup(t, {}, studyLink, index)
   const file = index['stokes-coarse'].archive.file_id
   await toggle.press('Enter')

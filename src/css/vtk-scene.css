@@ -552,3 +552,39 @@
     display: none;
   }
 }
+
+.doc .sim-comparison {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr));
+  gap: 0.6rem;
+}
+
+.doc .sim-member {
+  min-width: 0;
+  border: 1px solid var(--sim-border);
+}
+
+.doc .sim-compare {
+  padding: 0 1rem 0.6rem;
+}
+
+.doc .sim-compare a {
+  display: block;
+  overflow-wrap: anywhere;
+}
+
+.doc .sim-compare select,
+.doc .sim-variant select,
+.doc .sim-readings select {
+  max-width: 100%;
+}
+
+.doc .sim-values {
+  white-space: pre-line;
+  font-size: 0.88em;
+  overflow-wrap: anywhere;
+}
+
+.doc .sim-series .sim-charts canvas {
+  cursor: crosshair;
+}

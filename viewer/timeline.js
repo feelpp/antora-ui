@@ -4,8 +4,8 @@ import { playback } from './playback.js'
 
 const number = new Intl.NumberFormat('en', { maximumSignificantDigits: 5 })
 const concise = (v) => Number(v.toPrecision(3)).toString()
-const colors = ['#006878', '#b74916', '#754c99']
-function chart (canvas, xMax, min, max, pad = 32) {
+const colors = ['#006878', '#b74916', '#754c99', '#2f7632']
+export function chart (canvas, xMax, min, max, pad = 32) {
   const w = canvas.clientWidth
   const h = canvas.clientHeight
   const ratio = window.devicePixelRatio || 1
@@ -32,7 +32,7 @@ function chart (canvas, xMax, min, max, pad = 32) {
     for (let i = 0; i < n; ++i) ctx.lineTo(x(coord(i)), y(value(i)))
     ctx.strokeStyle = colors[style]
     ctx.lineWidth = 1.6
-    ctx.setLineDash([[], [4, 4], [2, 3]][style])
+    ctx.setLineDash([[], [4, 4], [2, 3], [7, 3, 2, 3]][style])
     ctx.stroke()
   }
   return { x, y, ctx, line }

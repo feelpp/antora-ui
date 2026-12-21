@@ -546,3 +546,36 @@
   font-size: 0.9rem;
   line-height: 1.4;
 }
+
+.docs-cards-layout .topic-filter {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  margin-block: 1.5rem;
+}
+
+.docs-cards-layout .topic-filter input,
+.docs-cards-layout .topic-filter select {
+  flex: 1 1 12rem;
+  min-width: 0;
+  max-width: 100%;
+  font: inherit;
+  color: inherit;
+  background: transparent;
+  padding: 0.55rem;
+  border: 1px solid currentColor;
+  border-radius: 0.3rem;
+}
+
+.docs-cards-layout .topic-filter output {
+  font-size: 0.9em;
+}
+
+.docs-cards-layout .topic-filter[hidden],
+.docs-cards-layout .topic-filter [hidden],
+.docs-cards-layout .topic-cards[hidden],
+.docs-cards-layout .topic-cards .page-card[hidden],
+.docs-cards-layout .topic-heading[hidden] {
+  display: none;
+}

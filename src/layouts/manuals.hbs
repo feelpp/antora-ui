@@ -25,6 +25,13 @@
           {{#with (get-attr @root.page 'cards-within-module' 'true') as |withinModuleStr|}}
             {{!-- Try the multi-tag helper which returns groups per tag --}}
             {{#if (eq (get-attr @root.page 'cards-layout' @root.page.asciidoc.attributes.page-cards-layout) 'topics')}}
+              {{#if (eq (get-attr @root.page 'cards-filter' @root.page.asciidoc.attributes.page-cards-filter) 'true')}}
+                <div class="topic-filter" hidden role="search" aria-label="Filter examples" data-keywords="{{get-attr @root.page 'cards-keywords' @root.page.asciidoc.attributes.page-cards-keywords}}">
+                  <input type="search" aria-label="Search examples" placeholder="Find an example or a file…">
+                  <select aria-label="Filter by study type"><option value="">All studies</option></select>
+                  <output aria-live="polite"></output>
+                </div>
+              {{/if}}
               {{#each (get-page-cards-multi @root.page cardsTag withinModuleStr)}}
                 <h2 class="topic-heading discrete">{{or title tag}}</h2>
                 <div class="topic-cards">

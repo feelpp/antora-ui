@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 /* global fetch, crypto, AbortController, Option */
+import { profiles } from './comparison.js'
+import { readScene } from './dataset.js'
 import { maxBytes, readFields } from './fields.js'
 
 async function read (url, limit, signal) {
@@ -41,9 +43,8 @@ function resource (asset, manifest) {
   }
 }
 
-async function download (url, run, signal) {
-  const { size, sha256 } = run.scene
-  if (!Number.isInteger(size) || size <= 0 || size > maxBytes || !/^[a-f0-9]{64}$/.test(sha256)) {
+async function verified (url, { size, sha256 }, signal, limit = maxBytes) {
+  if (!Number.isInteger(size) || size <= 0 || size > limit || !/^[a-f0-9]{64}$/.test(sha256)) {
     throw new Error('Invalid scene metadata')
   }
   const bytes = await read(url, size, signal)
@@ -51,15 +52,63 @@ async function download (url, run, signal) {
   const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes))
   const hex = Array.from(digest, (byte) => byte.toString(16).padStart(2, '0')).join('')
   if (hex !== sha256) throw new Error('Incorrect checksum')
-  if (!signal.aborted) return readFields(bytes, run)
+  signal.throwIfAborted()
+  return bytes
+}
+
+async function download (url, run, signal) {
+  const href = resource(run.scene, url)
+  if (!href) throw new Error('Missing file')
+  const bytes = await verified(href, run.scene, signal)
+  let data
+  if (run.scene.format === 'surface-1') {
+    const { model, recipe } = readScene(bytes)
+    try {
+      const field = recipe.fields[0]
+      if (recipe.fields.length !== 1 || field.association !== 'point') throw new Error('Expected one nodal scalar')
+      const values = model.getPointData().getArrayByName(field.name).getData()
+      data = {
+        points: model.getPoints().getData(),
+        cells: model.getPolys().getData(),
+        title: run.title,
+        view: {},
+        fields: [{ id: 'scalar', name: field.name, values }],
+      }
+    } finally {
+      model.delete()
+    }
+  } else data = readFields(bytes, run)
+  if (run.profiles) {
+    if (!Array.isArray(run.profiles) || !run.profiles.length || run.profiles.length > 3) throw new Error('Invalid profiles')
+    const csv = []
+    for (const asset of run.profiles) {
+      const path = resource(asset, url)
+      if (!path) throw new Error('Missing profile')
+      csv.push(new TextDecoder().decode(await verified(path, asset, signal, 512 * 1024)))
+    }
+    data.profiles = profiles(csv, run)
+    data.probe = run.probe
+  }
+  if (run.overlays) {
+    const { lines, surface } = run.overlays
+    if ((lines != null && (typeof lines !== 'boolean' || (lines && !data.lines))) ||
+      (surface != null && (!data.volume || !Number.isFinite(surface) || surface <= 0 || surface > 1))) {
+      throw new Error('Invalid overlay or missing field')
+    }
+    data.overlays = { lines, surface }
+  }
+  return data
 }
 
 export function study (view, url, render) {
   view.innerHTML = `
     <div class="sim-variant"><label>Run <select disabled></select></label><a hidden></a></div>
+    <div class="sim-compare" hidden><label>Compare with <select></select></label></div>
     <p role="status">Loading study…</p>
     <div class="sim-result"></div>`
   const select = view.querySelector('select')
+  const group = view.querySelector('.sim-compare')
+  const compare = group.querySelector('select')
   const link = view.querySelector('a')
   const status = view.querySelector('p')
   const result = view.querySelector('.sim-result')
@@ -72,7 +121,7 @@ export function study (view, url, render) {
     result.replaceChildren()
   }
 
-  async function change (run) {
+  async function change (run, companions) {
     clear()
     pending = new AbortController()
     const { signal } = pending
@@ -89,11 +138,14 @@ export function study (view, url, render) {
     }
     status.textContent = 'Checking the field archive…'
     try {
-      if (!href) throw new Error('Missing file')
-      const data = await download(href, run, signal)
+      const data = []
+      for (const entry of [run, ...companions]) {
+        data.push(await download(url, entry, signal))
+        if (signal.aborted) return
+      }
       if (signal.aborted) return
       status.hidden = true
-      dispose = render(result, data)
+      dispose = render(result, data[0], data.slice(1))
     } catch (error) {
       if (signal.aborted) return
       result.replaceChildren()
@@ -109,12 +161,36 @@ export function study (view, url, render) {
       if (signal.aborted) return
       const runs = Object.entries(JSON.parse(new TextDecoder().decode(bytes)))
       if (!runs.length || runs.length > 200 || runs.some(([key, run]) =>
-        !key || !run || typeof run !== 'object' || Array.isArray(run) || !(run.scene || run.archive))) {
+        !key || key === '*' || !run || typeof run !== 'object' || Array.isArray(run) || !(run.scene || run.archive) ||
+        (run.group != null && (typeof run.group !== 'string' || !run.group.trim() || !run.scene?.format)))) {
         throw new Error('Invalid study index')
       }
       runs.forEach(([key, run]) => select.add(new Option(run.title || key, key)))
       select.disabled = runs.length === 1
-      select.onchange = () => change(runs[select.selectedIndex][1])
+      select.onchange = () => {
+        const run = runs[select.selectedIndex][1]
+        const choices = runs.filter(([, other]) => run.group && other !== run && other.group === run.group &&
+          other.scene?.format === run.scene?.format)
+        group.hidden = !choices.length
+        compare.replaceChildren(new Option('Single run', ''))
+        for (const [key, other] of choices) compare.add(new Option(other.title || key, key))
+        if (run.compareAll && choices.length > 1 && choices.length <= 3) compare.add(new Option('All runs', '*'))
+        if (choices.some(([key]) => key === run.compare)) compare.value = run.compare
+        compare.onchange = () => {
+          group.querySelectorAll('a').forEach((a) => a.remove())
+          const selected = choices.filter(([key]) => compare.value === '*' || compare.value === key).slice(0, 3)
+          for (const [key, other] of selected) {
+            const a = document.createElement('a')
+            const href = resource(other.scene, url)
+            if (!href) continue
+            a.href = href
+            a.textContent = 'Download ' + (other.title || key)
+            group.append(a)
+          }
+          change(run, selected.map(([, other]) => other))
+        }
+        compare.onchange()
+      }
       select.onchange()
     } catch (error) {
       if (!signal.aborted) status.textContent = 'Cannot read this study. Use the data index below.'

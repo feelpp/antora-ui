@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
+import { check, count, array, mesh, triangles } from './arrays.js'
+import { localLinear, multiPlane, pairedFields, sectionFlow, tracer } from './recordings.js'
 import { strFromU8, unzipSync } from 'fflate'
 import { horizontalSections } from './sections.js'
 import { readView } from './view-options.js'
@@ -9,38 +11,8 @@ export const maxBytes = 32 * 1024 * 1024
 const entries = new Set([
   'info.json', 'xyz.f32', 'triangles.u32', 'pressure.f32', 'velocity.f32',
   'meta.json', 'points', 'cells', 'velocity', 'probes', 'finite',
-  'cells.u32', 'fields.f32',
+  'cells.u32', 'fields.f32', 'xy.f32',
 ])
-
-function check (ok) {
-  if (!ok) throw new Error('Invalid field archive')
-}
-
-function array (file, length, Type = Float32Array) {
-  check(count(length) && file && file.length === length * Type.BYTES_PER_ELEMENT)
-  const values = new Type(file.buffer, file.byteOffset, length)
-  if (Type === Float32Array) check(values.every(Number.isFinite))
-  return values
-}
-
-function count (value) {
-  return Number.isSafeInteger(value) && value > 0
-}
-
-function mesh (points, cells, nodes) {
-  check(count(nodes) && cells.length % 4 === 0)
-  check(cells.every((n, i) => i % 4 ? n < nodes : n === 3))
-  return { points: array(points, nodes * 3), cells }
-}
-
-function triangles (ids) {
-  const cells = new Uint32Array(ids.length / 3 * 4)
-  for (let i = 0; i < ids.length / 3; i++) {
-    cells[i * 4] = 3
-    cells.set(ids.subarray(i * 3, i * 3 + 3), i * 4 + 1)
-  }
-  return cells
-}
 
 function step (files, run) {
   const info = JSON.parse(strFromU8(files['info.json']))
@@ -181,17 +153,28 @@ function phase (files) {
 export function readFields (bytes, run) {
   check(bytes.length <= maxBytes)
   let remaining = 64 * 1024 * 1024
+  const declared = run.scene.format
+  const flow = ['section-flow-1', 'multi-plane-1'].includes(declared)
   const names = new Set()
   const files = unzipSync(bytes, {
     filter ({ name, originalSize }) {
-      check(!names.has(name) && names.size < 32)
+      check(!names.has(name) && names.size < (flow ? 512 : 32))
       names.add(name)
       remaining -= originalSize
       check(remaining >= 0)
       if (name.endsWith('.json')) check(originalSize <= 4 * 1024 * 1024)
-      return entries.has(name)
+      return entries.has(name) || (flow && /^(?:run\.json|(?:lines|counts|velocity|pressure|xyz|polys)\d*|velocity3d\d+|xyz3d|nodes|speed|tets)$/.test(name))
     },
   })
+  const reader = new Map([
+    ['section-flow-1', sectionFlow], ['multi-plane-1', multiPlane], ['tracer-1', tracer],
+    ['paired-p1-1', pairedFields], ['gaussian-dg-1', localLinear],
+  ]).get(declared)
+  if (reader) {
+    const meta = JSON.parse(strFromU8(files[flow ? 'run.json' : 'meta.json']))
+    const data = reader(files, meta, run)
+    return { ...data, view: readView(run.view, data) }
+  }
   check(Boolean(files['info.json']) !== Boolean(files['meta.json']))
   const format = files['info.json'] ? 'step-1' : files['fields.f32'] ? 'phase-1' : 'plate-1'
   check(run.scene.format == null || run.scene.format === format)

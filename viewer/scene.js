@@ -1,4 +1,4 @@
-/* global ResizeObserver, fetch */
+/* global ResizeObserver, fetch, Event */
 import '@kitware/vtk.js/Rendering/OpenGL/Profiles/Geometry'
 import vtkActor from '@kitware/vtk.js/Rendering/Core/Actor'
 import vtkRenderer from '@kitware/vtk.js/Rendering/Core/Renderer'
@@ -10,8 +10,15 @@ import vtkPolyData from '@kitware/vtk.js/Common/DataModel/PolyData'
 import { readScene } from './dataset.js'
 import { regionRange, scaleControls } from './color-scale.js'
 import { study } from './study.js'
-import { fieldTools } from './field-tools.js'
+import { measurements } from './measurements.js'
+import { linkSections } from './comparison.js'
+import { fieldTools, recordedLayers } from './field-tools.js'
 import { phaseTimeline, timeline } from './timeline.js'
+
+// Standalone attachment pages can reuse the same lazy bundle while their
+// bespoke geometry readers still need the VTK primitives.
+export { vtkActor, vtkMapper, vtkColorTransferFunction, vtkGenericRenderWindow, vtkDataArray, vtkPolyData }
+export { unzipSync, strFromU8 } from 'fflate'
 
 // Keep the legend and the rendered colors on the same piecewise RGB scale.
 const colors = ['#222462', '#245ebb', '#149eb2', '#4bc18a', '#b8d85d', '#ffdf58']
@@ -54,7 +61,7 @@ function frame (parent, recipe) {
     canvas.classList.add('sim-pair')
     controls.classList.add('sim-pair-scales')
   }
-  const legends = (paired ? recipe.fields : [null]).map((field) => {
+  const legends = (paired ? recipe.fields.slice(0, 2) : [null]).map((field) => {
     const legend = element(controls, 'div', 'sim-legend')
     if (field) element(legend, 'strong', '', field.name)
     element(legend, 'div', 'sim-ramp').style.backgroundImage = 'linear-gradient(to right,' + colors.join(',') + ')'
@@ -99,26 +106,84 @@ export async function show (view, url) {
   return render(view, readScene(new Uint8Array(await response.arrayBuffer())))
 }
 
+// Use a single playback clock and a single set of physical section heights
+// even when the two meshes have different resolutions.
 export function showStudy (view, url) {
   let selectedField
+  const cursor = {}
   const preferences = new Map()
-  return study(view, url, (target, data) => {
-    const { fields, points, cells, series } = data
-    const model = vtkPolyData.newInstance()
-    model.getPoints().setData(points, 3)
-    model.getPolys().setData(cells)
-    for (const { name, values } of fields) {
-      model.getPointData().addArray(vtkDataArray.newInstance({ name, values }))
+  return study(view, url, (target, first, others) => {
+    const runs = [first, ...others]
+    linkSections(runs)
+    const cleanup = []
+    const dispose = () => { while (cleanup.length) cleanup.pop()() }
+    const updates = []
+    const grid = others.length ? element(target, 'div', 'sim-comparison') : null
+    if (grid && runs.every((r) => r.fields.length === 1)) {
+      const limits = runs.map(({ fields: [f] }) => f.range || bounds(f.values))
+      const common = [Math.min(...limits.map((r) => r[0])), Math.max(...limits.map((r) => r[1]))]
+      for (const run of runs) run.fields[0].range = common
     }
-    const paired = Boolean(series && series.history)
-    const title = series ? series.title : 'Steady flow'
-    const selected = fields.findIndex((f) => f.name === selectedField)
-    const initialField = selected < 0 ? Math.max(0, fields.findIndex((f) => f.id === data.view.field)) : selected
-    const onField = (field) => { selectedField = field.name }
-    return render(target, {
-      ...data, model, recipe: { fields, title, paired }, initialField, onField, preferences,
-    })
+    try {
+      for (const data of runs) {
+        const panel = grid ? element(grid, 'div', 'sim-member') : target
+        const { fields, points, cells, series } = data
+        const model = vtkPolyData.newInstance()
+        model.getPoints().setData(points, 3)
+        model.getPolys().setData(cells)
+        for (const { name, values } of fields) {
+          model.getPointData().addArray(vtkDataArray.newInstance({ name, values }))
+        }
+        const paired = data.paired || Boolean(series && series.history)
+        const title = data.title || series?.title || 'Steady flow'
+        const selected = fields.findIndex((f) => f.name === selectedField)
+        const initialField = selected < 0 ? Math.max(0, fields.findIndex((f) => f.id === data.view.field)) : selected
+        const onField = (field) => { selectedField = field.name }
+        cleanup.push(render(panel, {
+          ...data, model, recipe: { fields, title, paired }, initialField, onField, preferences, updates, target,
+        }))
+      }
+      if (first.track || first.profiles) measurements(target, runs, updates, cleanup, cursor)
+      if (grid && first.sections) {
+        const controls = grid.querySelectorAll('.sim-section')
+        const main = controls[0]
+        for (const other of Array.from(controls).slice(1)) {
+          other.hidden = true
+          for (const [type, event] of [['select', 'change'], ['input', 'input']]) {
+            main.querySelector(type).addEventListener(event, (e) => {
+              const next = other.querySelector(type)
+              next.value = e.target.value
+              next.dispatchEvent(new Event(event))
+            })
+          }
+        }
+      }
+      return dispose
+    } catch (error) {
+      dispose()
+      throw error
+    }
   })
+}
+
+function bounds (values) {
+  let min = Infinity
+  let max = -Infinity
+  for (const v of values) {
+    min = Math.min(min, v)
+    max = Math.max(max, v)
+  }
+  return [min, max]
+}
+
+function volumeBounds (xyz) {
+  const box = [Infinity, -Infinity, Infinity, -Infinity, Infinity, -Infinity]
+  xyz.forEach((value, i) => {
+    const j = 2 * (i % 3)
+    box[j] = Math.min(value, box[j])
+    box[j + 1] = Math.max(value, box[j + 1])
+  })
+  return box
 }
 
 function render (view, data) {
@@ -146,7 +211,7 @@ function pane (renderer, model, legend, options, cleanup, refresh) {
   mapper.setLookupTable(lookup)
   const controls = scaleControls(legend, options, refresh)
   const display = vtkDataArray.newInstance({ values: new Float32Array(0) })
-  let source, values, limits, region, position
+  let source, values, limits, region, position, current
   cleanup.push(() => {
     renderer.removeActor(actor)
     actor.delete()
@@ -162,6 +227,7 @@ function pane (renderer, model, legend, options, cleanup, refresh) {
   material.setDiffuse(0.18)
   renderer.addActor(actor)
   function bind (field, preferences, zoomed) {
+    current = field
     const cell = field.association === 'cell'
     const attributes = cell ? model.getCellData() : model.getPointData()
     values = attributes.getArrayByName(field.name)
@@ -183,7 +249,7 @@ function pane (renderer, model, legend, options, cleanup, refresh) {
   }
   function paint (nextFrame = false) {
     if (!nextFrame || controls.range.value === 'frame') {
-      let frame = values.getRange()
+      let frame = current.frameRange || values.getRange()
       if (options.centered && frame[0] !== frame[1]) {
         const extent = Math.max(Math.abs(frame[0]), Math.abs(frame[1]))
         frame = [-extent, extent]
@@ -240,9 +306,9 @@ function sliceControls (parent, sections, update, surface, layers, fields) {
     const k = iso ? Number(slider.max) : slider.valueAsNumber
     const solid = iso || mode.selectedIndex === 0
     const z = sections.levels[k]
-    label.textContent = 'z = ' + z
+    label.textContent = 'z = ' + Number(z.toFixed(5))
     slider.setAttribute('aria-valuetext', label.textContent)
-    update(sections.cells(k, solid), solid ? 0 : z, z, iso, iso && color.value)
+    update(sections.cells(k, solid), solid ? sections.levels[0] : z, z, iso, iso && color.value)
   }
   if (color) color.onchange = change
   mode.onchange = slider.oninput = change
@@ -286,7 +352,12 @@ function mount (view, data, cleanup) {
     })
   }
   const panes = [renderer, secondary].filter(Boolean).map((r, i) => {
-    const options = { series, focus, pairedField: recipe.paired && recipe.fields[i], centered: i === 1 }
+    const options = {
+      series: series || data.track?.rows.length > 1,
+      focus,
+      pairedField: recipe.paired && recipe.fields[i],
+      centered: i === 1 && Boolean(series),
+    }
     return pane(r, model, legends[i], options, cleanup, refresh)
   })
   let rescale
@@ -302,13 +373,22 @@ function mount (view, data, cleanup) {
   let layers = null
   let surface = false
   let single = false
+  let direction = 'detail'
+  if (data.surfaces) {
+    for (const [label, mode] of [['Top', 'top'], ['Side', 'side'], ['Full domain', 'full']]) {
+      control(actions, label, () => {
+        direction = mode
+        reset()
+      })
+    }
+  }
   const draw = () => {
     if (layers) layers.update()
     renderer.resetCameraClippingRange()
     window3d.getRenderWindow().render()
   }
   function reset () {
-    const [left, right, y0, y1, bottom, top] = model.getBounds()
+    const [left, right, y0, y1, bottom, top] = data.volume ? volumeBounds(data.volume.points) : model.getBounds()
     const [z0, z1] = depth || [bottom, top]
     const [x0, x1] = zoomed ? focus : [left, right]
     const x = (x0 + x1) / 2
@@ -316,6 +396,23 @@ function mount (view, data, cleanup) {
     const z = (z0 + z1) / 2
     const radius = Math.hypot(x1 - x0, y1 - y0, z1 - z0)
     const aspect = canvas.clientWidth / (single ? 1 : panes.length) / canvas.clientHeight || 1
+    if (data.surfaces) {
+      // Frame the saved cuts rather than the whole outlet. The optional
+      // full view keeps the complete 3D geometry in the frustum.
+      const topView = direction === 'top'
+      const full = direction === 'full'
+      const cuts = data.surfaces.slice(0, -1)
+      const heights = cuts.map((s) => s.points[2])
+      const center = full ? z : (Math.max(...heights) + Math.min(...heights)) / 2
+      const offset = topView ? [0, 0, 1] : direction === 'side' ? [0, -1, 0] : [0.8, -0.65, 0.5]
+      camera.setFocalPoint(x, y, center)
+      camera.setPosition(x + radius * offset[0], y + radius * offset[1], center + radius * offset[2])
+      camera.setViewUp(0, topView ? 1 : 0, topView ? 0 : 1)
+      const span = Math.max(x1 - x0, y1 - y0)
+      camera.setParallelScale((full ? 0.52 * radius : 0.6 * span) / Math.min(1, aspect))
+      draw()
+      return
+    }
     camera.setFocalPoint(x, y, z)
     camera.setPosition(x, y, z + 2 * radius)
     camera.setViewUp(0, 1, 0)
@@ -327,11 +424,22 @@ function mount (view, data, cleanup) {
     camera.setParallelScale(surface ? 0.51 * radius / Math.min(1, aspect) : scale)
     draw()
   }
+  let rightField = 1
+  if (data.alternate) {
+    const compare = element(actions, 'select')
+    compare.setAttribute('aria-label', 'Compare with')
+    for (const f of recipe.fields.slice(1)) element(compare, 'option', '', f.name)
+    compare.onchange = () => {
+      rightField = compare.selectedIndex + 1
+      legends[1].querySelector('strong').textContent = recipe.fields[rightField].name
+      select.onchange()
+    }
+  }
   select.onchange = (event) => {
     const field = recipe.fields[select.selectedIndex]
     if (event && onField && !recipe.paired) onField(field)
     panes.forEach((pane, j) => {
-      const current = recipe.paired ? recipe.fields[j] : field
+      const current = recipe.paired ? recipe.fields[j ? rightField : 0] : field
       const key = JSON.stringify([recipe.title, current.name, current.unit, current.association])
       if (!preferences.has(key)) preferences.set(key, {})
       pane.bind(current, preferences.get(key), zoomed)
@@ -357,14 +465,19 @@ function mount (view, data, cleanup) {
       reset()
     })
   }
-  control(actions, 'Reset view', reset)
-  if (document.fullscreenEnabled) {
+  control(actions, 'Reset view', () => {
+    direction = 'detail'
+    reset()
+  })
+  if (document.fullscreenEnabled && (!data.target || data.target === view || !view.previousElementSibling)) {
+    const root = data.target || view
     const full = control(actions, 'Full screen', () => {
-      if (document.fullscreenElement === view) document.exitFullscreen()
-      else view.requestFullscreen()
+      if (document.fullscreenElement === root) document.exitFullscreen()
+      else root.requestFullscreen()
     })
-    view.onfullscreenchange = () => {
-      full.textContent = document.fullscreenElement === view ? 'Exit full screen' : 'Full screen'
+    cleanup.push(() => { root.onfullscreenchange = null })
+    root.onfullscreenchange = () => {
+      full.textContent = document.fullscreenElement === root ? 'Exit full screen' : 'Full screen'
     }
   }
   canvas.ondblclick = reset
@@ -399,7 +512,7 @@ function mount (view, data, cleanup) {
         legends[i].hidden = !show
         pane.renderer.setDraw(show)
         pane.renderer.setInteractive(show)
-        pane.renderer.setViewport(single ? 0 : i / 2, 0, single ? 1 : (i + 1) / 2, 1)
+        pane.renderer.setViewport(single ? 0 : i / panes.length, 0, single ? 1 : (i + 1) / panes.length, 1)
       })
       depth = [bottom, top]
       model.getPolys().setData(cells)
@@ -407,6 +520,17 @@ function mount (view, data, cleanup) {
       if (layoutChanged || wasSolid !== (bottom !== top)) reset()
       else draw()
     }, data.view.isosurface, layers, recipe.fields)
+  }
+  if (data.track) {
+    const overlay = recordedLayers(controls, data, panes[0], cleanup, draw)
+    const arrays = recipe.fields.map((field) => model.getPointData().getArrayByName(field.name))
+    data.updates.push((i) => {
+      for (const [j, array] of arrays.entries()) array.setData(data.track.frame(i, j))
+      for (const p of panes) p.paint(true)
+      model.modified()
+      if (overlay) overlay(i)
+      else draw()
+    })
   }
   if (series) {
     const arrays = recipe.fields.map((field) => model.getPointData().getArrayByName(field.name))
