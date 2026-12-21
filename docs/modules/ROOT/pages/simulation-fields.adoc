@@ -1,68 +1,85 @@
 = Explore simulation fields
+:cfd: https://docs.feelpp.org/toolboxes/latest/cfd
+:plate: stokes_boundary_layer
+:step: laminar_isothermal_backward_facing_step
 
-Use `role=study-view` on a link to a local data index to let readers compare runs or follow a field over time.
-Keep the figure and the link to the measurements next to it.
-Readers can still use them when WebGL is unavailable.
-For a single surface packaged as a VTK.js scene, keep `role=vtk-scene` on the scene link.
+Select *Explore fields* to load either example.
+The plots and measurements work without WebGL.
+
+== Flow above an oscillating plate
+
+xref:attachment$fields/plate.json[Oscillating plate data index (JSON),role=study-view]
+
+How far does the motion of the plate reach into the fluid?
+Press *Play* and switch between the five probe heights.
+
+The viewer opens at 0.25 s. At 0.1 m above the plate, the computed velocity is 0.84595 m/s.
+The finite-layer solution gives 0.84620 m/s.
+At 2 m, the computed velocity is only 0.00123 m/s.
+
+image::{cfd}/_images/{plate}/velocity.png[Velocity reversals propagate away from the plate and weaken with height,width=660]
+
+{cfd}/{plate}/index.html[Oscillating plate study] ·
+{cfd}/_attachments/{plate}/comparison.csv[Probe comparisons (CSV)]
+
+Select a point on the history to jump to a time or on the vertical cut to choose the nearest probe.
+The solid line shows the computation and the dashed line shows the analytical solution.
+The field and both graphs use the same sample and the color scale stays fixed.
+
+Use the arrow keys on the slider to move through the 3,200 states in increments of 0.0125 s.
+*Home* returns to the start and *End* selects 39.9875 s.
+Playback follows physical time and may skip frames on a slow device.
+
+== Flow behind a step
+
+xref:attachment$fields/step.json[Backward-facing step data index (JSON),role=study-view]
+
+Where does the flow reattach to the lower wall?
+Compare the four meshes at Re~D~ = 389.
+Negative streamwise velocity marks reverse flow.
+
+Change *Run* while keeping *Pressure* or *Speed* selected.
+Check the color scale after each switch.
+*Full domain* shows the whole channel and *Reattachment* returns to the step.
+
+image::{cfd}/_images/{step}/reattachment.png[Recirculation behind the step extends about eight step heights downstream,width=660]
+
+{cfd}/{step}/index.html[Isothermal step study] ·
+{cfd}/_attachments/{step}/matched.csv[Computed and measured profiles (CSV)]
+
+The reattachment distance changes from 8.044 to 8.035 step heights between the base and fine meshes.
+The viewer interpolates the vertex values on triangles.
+Use the matched profiles to compare velocities at the experimental probe locations.
 
 == Add a view to a study
 
-Place each link in its own paragraph.
-These two examples use the existing attachments in the CFD module of the Toolboxes Manual.
+Store the data indexes under `attachments/fields/` in your Antora module.
+Put each link in its own paragraph with the role `study-view`.
+These are the two links used above.
 
 [source,asciidoc]
 ----
-xref:attachment$laminar_isothermal_backward_facing_step/datasets.json[Step data index,role=study-view]
+xref:attachment$fields/plate.json[Oscillating plate data index (JSON),role=study-view]
 
-xref:attachment$stokes_boundary_layer/datasets.json[Plate data index,role=study-view]
+xref:attachment$fields/step.json[Backward-facing step data index (JSON),role=study-view]
 ----
 
-*Explore fields* loads the viewer and the first run in the index.
+*Explore fields* loads the first run in the index.
 Changing the run cancels a pending download.
 *Close fields* stops playback and releases the graphics context.
 Two views on one page have separate controls.
 
-=== Flow behind a step
-
-Select *Pressure* or *Speed*, then change the mesh.
-The field stays selected when it is available on both meshes.
-Read the scale for each run before comparing colors.
-The inlet mean speed enables a third view of the streamwise velocity divided by that mean.
-When the run supplies a reattachment distance, *Full domain* switches from the region around the step to the whole channel.
-
-The viewer interpolates the exported vertex values on triangles.
-Use the matched profile data to compare velocities at the experimental probe locations.
-
-=== Flow above an oscillating plate
-
-Choose a probe height and use the arrow keys on the time slider to step through the saved frames.
-*Home* selects the initial field.
-*Play* follows physical time and can skip frames on a slow device.
-The field, vertical cut, computed velocity and finite-layer reference always use the same sample.
-The scale stays fixed throughout the series.
-
-Select a position on the history to jump to the nearest saved time.
-Select a position on the vertical cut to choose the nearest probe.
-The solid line shows the computed velocity and the dashed line shows the reference.
+Keep a static figure and a link to the measurements beside each view.
+For a single surface packaged as a VTK.js scene, use `role=vtk-scene` on the scene link.
 
 == Prepare the data index
 
 Use one JSON object with a key per run.
-This entry uses the public field archive of the oscillating plate.
+This is the index for the oscillating plate above.
 
 [source,json]
 ----
-{
-  "stokes-layer": {
-    "title": "Oscillating plate",
-    "scene": {
-      "file_id": "6b25e3b72db54981c18bbee8",
-      "format": "plate-1",
-      "size": 3330885,
-      "sha256": "04d3f5828363f56a12029120dbb1ca374f09e28c3e8c7169e5f9b50ad89945d7"
-    }
-  }
-}
+include::attachment$fields/plate.json[]
 ----
 
 * Use a public `file_id` from Girder at `girder.math.unistra.fr` or a same-origin `href` relative to the index, such as `"href": "plate.zip"`.
