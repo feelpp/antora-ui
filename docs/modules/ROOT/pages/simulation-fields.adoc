@@ -25,7 +25,10 @@ image::{cfd}/_images/{plate}/velocity.png[Velocity reversals propagate away from
 
 Select a point on the history to jump to a time or on the vertical cut to choose the nearest probe.
 The solid line shows the computation and the dashed line shows the analytical solution.
-The field and both graphs use the same sample and the color scale stays fixed.
+The field and both graphs use the same sample.
+Keep *Range* on *Full run* to compare colors over time.
+Choose *Each frame* to see weaker changes within a single frame.
+When the plate is at rest and the whole field is zero, a single tick marks its value.
 
 Use the arrow keys on the slider to move through the 3,200 states in increments of 0.0125 s.
 *Home* returns to the start and *End* selects 39.9875 s.
@@ -39,9 +42,27 @@ Where does the flow reattach to the lower wall?
 Compare the four meshes at Re~D~ = 389.
 Negative streamwise velocity marks reverse flow.
 
-Change *Run* while keeping *Pressure* or *Speed* selected.
-Check the color scale after each switch.
-*Full domain* shows the whole channel and *Reattachment* returns to the step.
+Select *Pressure* on the base mesh.
+The inlet raises the maximum for the whole channel to 1.02 Pa, while the pressure near the step spans only 0.147 to 0.238 Pa.
+The *Near step* range uses the nodes from one step height upstream to one step height past reattachment.
+Panning and zooming keep that interval fixed.
+*Full domain* shows the channel and its full range by default.
+*Reattachment* returns to the step.
+
+To compare meshes, choose *Custom*, enter 0.14 and 0.25 Pa and press *Apply*.
+Change *Run* and check that the same pressure has the same color.
+Each field keeps its own limits. Values outside those limits take the end colors.
+Choose *Full field* to see the extrema for the selected mesh.
+
+Use *Scale* to change how the colors are distributed.
+
+* *Linear* gives equal space to equal differences. Start here for the pressure recovery.
+* *Log* gives equal space to equal ratios. It requires a positive minimum.
+* *Sym log* preserves signs and zero. The mapping is nearly linear close to zero and logarithmic farther away.
+The transition scale is 1% of the larger absolute limit. If a new range includes zero or negative values, *Log* switches to *Sym log*.
+
+Read the ticks in the original field units. These controls affect only the colors.
+The measurements, plots and downloads stay unchanged.
 
 image::{cfd}/_images/{step}/reattachment.png[Recirculation behind the step extends about eight step heights downstream,width=660]
 
@@ -49,7 +70,7 @@ image::{cfd}/_images/{step}/reattachment.png[Recirculation behind the step exten
 {cfd}/_attachments/{step}/matched.csv[Computed and measured profiles (CSV)]
 
 The reattachment distance changes from 8.044 to 8.035 step heights between the base and fine meshes.
-The viewer interpolates the vertex values on triangles.
+The viewer maps vertex values to colors and interpolates those colors on triangles.
 Use the matched profiles to compare velocities at the experimental probe locations.
 
 == Cahn–Hilliard phase separation
@@ -65,7 +86,10 @@ The viewer opens at the last saved state.
 Press *Play* to start again or select a time on either plot.
 Use *Previous* and *Next* to inspect adjacent frames or change the playback rate from 2 to 20 frames per second.
 The labels always show the recorded dimensionless model time.
-Each color scale is fixed for the run. *Rescale each frame* reveals weak fluctuations but changes the scale between frames.
+Both legends start with fixed limits for the run.
+For instance, select *Sym log* for the chemical potential and leave the concentration on *Linear*.
+The two *Range* menus work independently. *Rescale each frame* switches both together.
+Check the ticks when comparing frames because the same color can then represent different values.
 
 Choose *3D · Phase separation*, switch from *Cutaway* to *Section* and move the height slider to z = 0.5.
 Compare the middle of the cube with the illustration below.

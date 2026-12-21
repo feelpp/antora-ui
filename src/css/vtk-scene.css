@@ -98,13 +98,16 @@
 }
 
 .doc .sim-controls {
-  gap: 0.8rem 1rem;
+  gap: 0.6rem 1rem;
+  align-items: flex-start;
   padding: 0.85rem 1rem 0.6rem;
   border-top: 1px solid var(--sim-border);
 }
 
 .doc .sim-field,
-.doc .sim-warp {
+.doc .sim-warp,
+.doc .sim-color-controls label,
+.doc .sim-limits label {
   display: block;
   margin: 0;
   color: var(--sim-muted);
@@ -118,6 +121,8 @@
 }
 
 .doc .sim-field select,
+.doc .sim-color-controls select,
+.doc .sim-limits input,
 .doc .sim-warp input {
   display: block;
   width: 100%;
@@ -146,7 +151,50 @@
 }
 
 .doc .sim-legend {
-  flex: 1.25 1 10rem;
+  flex: 1.5 1 15rem;
+  min-width: 0;
+}
+
+.doc .sim-color-controls,
+.doc .sim-limits {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: end;
+  gap: 0.45rem;
+  margin-bottom: 0.6rem;
+}
+
+.doc .sim-limits {
+  grid-template-columns: repeat(2, minmax(0, 1fr)) auto;
+}
+
+.doc .sim-limits input {
+  min-width: 0;
+  min-height: 2rem;
+  background: white;
+  color: var(--sim-ink);
+  padding: 0.25rem 0.4rem;
+  border: 1px solid var(--sim-border);
+  border-radius: 0.35rem;
+  font: inherit;
+  font-weight: normal;
+  font-variant-numeric: tabular-nums;
+}
+
+.doc .sim-scale-note {
+  color: var(--sim-muted);
+  font-size: 0.71rem;
+  line-height: 1.4;
+}
+
+.doc .sim-scale-note:not(:empty) {
+  margin-top: 0.25rem;
+}
+
+.doc .sim-ramp.sim-constant {
+  /* Show only the midpoint color when the field is uniform. */
+  background-size: 10000% 100%;
+  background-position: center;
 }
 
 .doc .sim-ramp {
@@ -155,10 +203,27 @@
 }
 
 .doc .sim-ticks {
-  justify-content: space-between;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0;
   font-size: 0.73rem;
   font-variant-numeric: tabular-nums;
   padding-top: 0.25rem;
+}
+
+.doc .sim-ticks span {
+  overflow-wrap: anywhere;
+}
+
+.doc .sim-ticks span:nth-child(2),
+.doc .sim-ticks span:only-child {
+  grid-column: 2;
+  text-align: center;
+}
+
+.doc .sim-ticks span:nth-child(3) {
+  grid-column: 3;
+  text-align: right;
 }
 
 .doc .sim-help {
@@ -268,11 +333,17 @@
 .doc .sim-pair-scales {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  align-items: end;
+  align-items: start;
 }
 
-.doc .sim-pair-scales .sim-ramp {
+.doc .sim-pair-scales .sim-color-controls {
   margin-top: 0.3rem;
+}
+
+@media (max-width: 48rem) {
+  .doc .sim-pair-scales {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 .doc .sim-pair-scales .sim-ticks {
@@ -362,8 +433,13 @@
 @media (max-width: 36rem) {
   .doc .simulation-view button,
   .doc .simulation-view select,
+  .doc .sim-limits input,
   .doc .sim-playback input {
     min-height: 44px;
+  }
+
+  .doc .simulation-view select {
+    height: 44px;
   }
 
   .doc .sim-series,
