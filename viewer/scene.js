@@ -8,13 +8,12 @@ import vtkGenericRenderWindow from '@kitware/vtk.js/Rendering/Misc/GenericRender
 import vtkDataArray from '@kitware/vtk.js/Common/Core/DataArray'
 import vtkPolyData from '@kitware/vtk.js/Common/DataModel/PolyData'
 import { readScene } from './dataset.js'
+import { regionRange, scaleControls } from './color-scale.js'
 import { study } from './study.js'
 import { phaseTimeline, timeline } from './timeline.js'
 
 // Keep the legend and the rendered colors on the same piecewise RGB scale.
 const colors = ['#222462', '#245ebb', '#149eb2', '#4bc18a', '#b8d85d', '#ffdf58']
-const number = new Intl.NumberFormat('en', { maximumSignificantDigits: 3, useGrouping: false })
-const format = (value) => value && Math.abs(value) < 1e-4 ? value.toExponential(2) : number.format(value)
 
 function element (parent, tag, className, text) {
   const node = document.createElement(tag)
@@ -54,26 +53,24 @@ function frame (parent, recipe) {
     canvas.classList.add('sim-pair')
     controls.classList.add('sim-pair-scales')
   }
-  const ticks = (paired ? recipe.fields : [null]).map((field) => {
+  const legends = (paired ? recipe.fields : [null]).map((field) => {
     const legend = element(controls, 'div', 'sim-legend')
     if (field) element(legend, 'strong', '', field.name)
-    else legend.setAttribute('aria-live', 'polite')
-    element(legend, 'div', 'sim-ramp').style.background = 'linear-gradient(to right,' + colors.join(',') + ')'
-    return element(legend, 'div', 'sim-ticks')
+    element(legend, 'div', 'sim-ramp').style.backgroundImage = 'linear-gradient(to right,' + colors.join(',') + ')'
+    const marks = element(legend, 'div', 'sim-ticks')
+    if (!paired) marks.setAttribute('aria-live', 'polite')
+    return legend
   })
   element(parent, 'div', 'sim-help', 'Drag to rotate · Scroll or pinch to zoom · Double-click to reset')
-  return { canvas, select, ticks, controls, actions }
+  return { canvas, select, legends, controls, actions }
 }
 
-function scale (values, ticks, range) {
-  const [min, max] = range || values.getRange()
+function palette () {
   const lookup = vtkColorTransferFunction.newInstance()
   colors.forEach((hex, i) => {
     const [r, g, b] = hex.slice(1).match(/../g).map((part) => parseInt(part, 16) / 255)
-    lookup.addRGBPoint(min + (max - min || 1) * i / (colors.length - 1), r, g, b)
+    lookup.addRGBPoint(i / (colors.length - 1), r, g, b)
   })
-  ticks.replaceChildren()
-  for (const x of [min, (min + max) / 2, max]) element(ticks, 'span', '', format(x))
   return lookup
 }
 
@@ -103,6 +100,7 @@ export async function show (view, url) {
 
 export function showStudy (view, url) {
   let selectedField
+  const preferences = new Map()
   return study(view, url, (target, { fields, points, cells, series, focus, sections }) => {
     const model = vtkPolyData.newInstance()
     model.getPoints().setData(points, 3)
@@ -114,7 +112,9 @@ export function showStudy (view, url) {
     const title = series ? series.title : 'Steady flow'
     const initialField = Math.max(0, fields.findIndex((field) => field.name === selectedField))
     const onField = (field) => { selectedField = field.name }
-    return render(target, { model, recipe: { fields, title, paired }, series, sections, focus, initialField, onField })
+    return render(target, {
+      model, recipe: { fields, title, paired }, series, sections, focus, initialField, onField, preferences,
+    })
   })
 }
 
@@ -133,18 +133,24 @@ function render (view, data) {
   }
 }
 
-function pane (renderer, model, ticks, cleanup) {
+function pane (renderer, model, legend, options, cleanup, refresh) {
   const mapper = vtkMapper.newInstance()
   mapper.setInputData(model)
   mapper.setUseLookupTableScalarRange(true)
   mapper.setColorModeToMapScalars()
   const actor = vtkActor.newInstance()
-  let lookup
+  const lookup = palette()
+  mapper.setLookupTable(lookup)
+  const controls = scaleControls(legend, options, refresh)
+  const display = vtkDataArray.newInstance({ values: new Float32Array(0) })
+  let source, values, limits, region, position
   cleanup.push(() => {
     renderer.removeActor(actor)
     actor.delete()
     mapper.delete()
-    if (lookup) lookup.delete()
+    lookup.delete()
+    if (source) source.removeArray(display.getName())
+    display.delete()
   })
   actor.setMapper(mapper)
   const material = actor.getProperty()
@@ -152,18 +158,41 @@ function pane (renderer, model, ticks, cleanup) {
   material.setAmbient(0.82)
   material.setDiffuse(0.18)
   renderer.addActor(actor)
-  function paint (field, range) {
+  function bind (field, preferences, zoomed) {
     const cell = field.association === 'cell'
-    const values = (cell ? model.getCellData() : model.getPointData()).getArrayByName(field.name)
+    const attributes = cell ? model.getCellData() : model.getPointData()
+    values = attributes.getArrayByName(field.name)
+    limits = field.range || values.getRange()
+    region = options.focus && regionRange(values.getData(), model.getPoints().getData(), options.focus)
+    controls.bind(preferences, region, zoomed)
     if (cell) mapper.setScalarModeToUseCellFieldData()
     else mapper.setScalarModeToUsePointFieldData()
-    mapper.setColorByArrayName(field.name)
-    const previous = lookup
-    lookup = scale(values, ticks, range)
-    mapper.setLookupTable(lookup)
-    if (previous) previous.delete()
+
+    // Keep the original point and cell arrays intact, including signed values.
+    if (source !== attributes) {
+      if (source) source.removeArray(display.getName())
+      source = attributes
+      display.setData(new Float32Array(values.getData().length))
+      source.addArray(display)
+      mapper.setColorByArrayName(display.getName())
+    }
+    paint()
   }
-  return { material, paint }
+  function paint (nextFrame = false) {
+    if (!nextFrame || controls.range.value === 'frame') {
+      let frame = values.getRange()
+      if (options.centered && frame[0] !== frame[1]) {
+        const extent = Math.max(Math.abs(frame[0]), Math.abs(frame[1]))
+        frame = [-extent, extent]
+      }
+      position = controls.update(limits, region, frame)
+    }
+    const raw = values.getData()
+    const colors = display.getData()
+    for (let i = 0; i < raw.length; i++) colors[i] = position(raw[i])
+    display.dataChange()
+  }
+  return { material, bind, paint, range: controls.range, setRange: controls.setRange }
 }
 
 function sliceControls (parent, sections, update) {
@@ -190,10 +219,11 @@ function sliceControls (parent, sections, update) {
   slider.setAttribute('aria-valuetext', label.textContent)
 }
 
-function mount (view, { model, recipe, deform, series, focus, sections, initialField = 0, onField }, cleanup) {
+function mount (view, data, cleanup) {
+  const { model, recipe, deform, series, focus, sections, initialField = 0, onField, preferences = new Map() } = data
   cleanup.push(() => model.delete())
   view.replaceChildren()
-  const { canvas, select, ticks, controls, actions } = frame(view, recipe)
+  const { canvas, select, legends, controls, actions } = frame(view, recipe)
   select.selectedIndex = initialField
   const window3d = vtkGenericRenderWindow.newInstance({
     background: [0.964, 0.977, 0.99],
@@ -225,7 +255,16 @@ function mount (view, { model, recipe, deform, series, focus, sections, initialF
       secondary.delete()
     })
   }
-  const panes = [renderer, secondary].filter(Boolean).map((r, i) => pane(r, model, ticks[i], cleanup))
+  const panes = [renderer, secondary].filter(Boolean).map((r, i) => {
+    const options = { series, focus, pairedField: recipe.paired && recipe.fields[i], centered: i === 1 }
+    return pane(r, model, legends[i], options, cleanup, refresh)
+  })
+  let rescale
+  function refresh () {
+    panes.forEach((p) => p.paint())
+    if (rescale) rescale.setAttribute('aria-pressed', String(panes.every((p) => p.range.value === 'frame')))
+    draw()
+  }
   const camera = renderer.getActiveCamera()
   camera.setParallelProjection(true)
   let zoomed = Boolean(focus)
@@ -258,7 +297,9 @@ function mount (view, { model, recipe, deform, series, focus, sections, initialF
     if (onField && !recipe.paired) onField(field)
     panes.forEach((pane, j) => {
       const current = recipe.paired ? recipe.fields[j] : field
-      pane.paint(current, current.range)
+      const key = JSON.stringify([recipe.title, current.name, current.unit, current.association])
+      if (!preferences.has(key)) preferences.set(key, {})
+      pane.bind(current, preferences.get(key), zoomed)
     })
     draw()
   }
@@ -277,6 +318,7 @@ function mount (view, { model, recipe, deform, series, focus, sections, initialF
     const domain = control(actions, 'Full domain', () => {
       zoomed = !zoomed
       domain.textContent = zoomed ? 'Full domain' : 'Reattachment'
+      select.onchange()
       reset()
     })
   }
@@ -321,24 +363,16 @@ function mount (view, { model, recipe, deform, series, focus, sections, initialF
   if (series) {
     const arrays = recipe.fields.map((field) => model.getPointData().getArrayByName(field.name))
     if (recipe.paired) {
-      let fit = false
-      const rescale = control(actions, 'Rescale each frame', () => {
-        fit = !fit
-        rescale.setAttribute('aria-pressed', String(fit))
-        if (fit) update(current)
-        else select.onchange()
+      rescale = control(actions, 'Rescale each frame', () => {
+        const fit = rescale.getAttribute('aria-pressed') !== 'true'
+        for (const pane of panes) pane.setRange(fit ? 'frame' : 'full')
+        refresh()
       })
-      rescale.setAttribute('aria-pressed', 'false')
-      let current
+      rescale.setAttribute('aria-pressed', String(panes.every((p) => p.range.value === 'frame')))
       const update = (i) => {
-        current = i
         arrays.forEach((array, j) => {
           array.setData(series.frame(i, j))
-          const field = recipe.fields[j]
-          const [lo, hi] = array.getRange()
-          const limit = Math.max(Math.abs(lo), Math.abs(hi))
-          const range = j ? [-limit, limit] : [lo, hi]
-          if (fit) panes[j].paint(field, hi === lo ? field.range : range)
+          panes[j].paint(true)
         })
         model.modified()
         draw()
@@ -347,6 +381,7 @@ function mount (view, { model, recipe, deform, series, focus, sections, initialF
     } else {
       cleanup.push(timeline(view, series, (values) => {
         arrays[0].setData(values)
+        panes[0].paint(true)
         model.modified()
         draw()
       }))
