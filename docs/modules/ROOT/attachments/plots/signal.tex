@@ -1,0 +1,11 @@
+\documentclass[border=5mm]{standalone}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.18}
+\begin{document}
+\begin{tikzpicture}
+\begin{axis}[xlabel={Time (s)},ylabel={Signal},xmin=0,xmax=2,
+             ymin=0,ymax=3.25,xtick={0,1,2},ytick={0,1,2,3}]
+\addplot[teal,thick,mark=*] coordinates {(0,1) (1,3) (2,2)};
+\end{axis}
+\end{tikzpicture}
+\end{document}
