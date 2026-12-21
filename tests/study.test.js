@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 const assert = require('node:assert/strict')
 const { createHash } = require('node:crypto')
+const { readFileSync } = require('node:fs')
 const { resolve } = require('node:path')
 const { test } = require('node:test')
 const { chromium } = require('playwright')
@@ -34,7 +35,9 @@ function asset (name, data) {
   return { href: name, size: data.length, sha256: createHash('sha256').update(data).digest('hex') }
 }
 
-async function setup (t, options = {}) {
+const studyLink = 'link:/data/index.json[Study data,role=study-view]'
+
+async function setup (t, options = {}, source = studyLink + '\n\n' + studyLink) {
   const browser = await chromium.launch({ args: ['--enable-unsafe-swiftshader'] })
   t.after(() => browser.close())
   const page = await browser.newPage({ viewport: { width: 320, height: 900 }, ...options })
@@ -48,7 +51,7 @@ async function setup (t, options = {}) {
     transient: { scene: asset('plate', files.plate) },
     measurements: { archive: { href: 'measurements.zip' } },
   }
-  const body = asciidoctor.convert('link:/data/index.json[Study data,role=study-view]')
+  const body = asciidoctor.convert(source, { safe: 'secure' })
   await page.route('**/*', (route) => {
     const { pathname } = new URL(route.request().url())
     if (pathname === '/') {
@@ -57,7 +60,7 @@ async function setup (t, options = {}) {
         body: `<!doctype html><meta charset="utf-8">
         <link rel="stylesheet" href="/_/css/site.css">
         <button class="nav-toggle"></button><div class="nav-container"><nav class="nav"></nav></div>
-        <main><article class="doc">${body}${body}</article></main>
+        <main><article class="doc">${body}</article></main>
         <script id="site-script" src="/_/js/site.js"></script>`,
       })
     }
@@ -74,6 +77,29 @@ async function setup (t, options = {}) {
   const ticks = first.locator('.sim-ticks span')
   return { page, first, toggle, select, ticks, files, runs, loads, errors }
 }
+
+test('the guide mounts a viewer for each example outside the source listings', async (t) => {
+  const root = resolve(__dirname, '../docs/modules/ROOT')
+  const source = readFileSync(resolve(root, 'pages/simulation-fields.adoc'), 'utf8')
+  const { page, loads } = await setup(t, {}, source)
+  const links = page.locator('article a.study-view')
+  const hrefs = await links.evaluateAll((items) => items.map((item) => item.getAttribute('href')))
+  assert.equal(hrefs.length, 2)
+  assert.equal(await page.getByRole('button', { name: 'Explore fields' }).count(), 2)
+  assert.deepEqual(loads, [])
+  for (const [file, format, count] of [['plate', 'plate-1', 1], ['step', 'step-1', 4]]) {
+    const path = `fields/${file}.json`
+    assert.ok(hrefs.includes('attachment$' + path))
+    const runs = Object.values(JSON.parse(readFileSync(resolve(root, 'attachments', path), 'utf8')))
+    assert.equal(runs.length, count)
+    for (const { scene } of runs) {
+      assert.equal(scene.format, format)
+      assert.match(scene.file_id, /^[0-9a-f]{24}$/)
+      assert.match(scene.sha256, /^[0-9a-f]{64}$/)
+      assert.ok(Number.isInteger(scene.size) && scene.size > 0)
+    }
+  }
+})
 
 test('study links share a lazy bundle and keep run, field and playback state independent', async (t) => {
   const { page, first, toggle, select, ticks, loads, errors } = await setup(t)

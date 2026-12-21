@@ -1,0 +1,54 @@
+{
+  "step-389-1-profile": {
+    "title": "Reᴅ 389 · base mesh",
+    "rd": 389,
+    "mean": 0.5443323952470295,
+    "cells": 8800,
+    "xr": 8.044201521627404,
+    "scene": {
+      "file_id": "6b25e3b42db54981c18bbe7b",
+      "format": "step-1",
+      "size": 136945,
+      "sha256": "9b6418049eba25aa12110c69fd6dff2eef235745bf84dc8516cd68b5155bfc3c"
+    }
+  },
+  "step-389-2-profile": {
+    "title": "Reᴅ 389 · fine mesh",
+    "rd": 389,
+    "mean": 0.5443323952470295,
+    "cells": 35200,
+    "xr": 8.035162381306762,
+    "scene": {
+      "file_id": "6b25e3b42db54981c18bbe8a",
+      "format": "step-1",
+      "size": 387189,
+      "sha256": "ca766b62b1f457941d465ce8866edb89a7a7f41848ddd355ba9104798d776d99"
+    }
+  },
+  "step-389-adapt-a": {
+    "title": "Reᴅ 389 · adapted A",
+    "rd": 389,
+    "mean": 0.5443323952470295,
+    "cells": 15528,
+    "xr": 8.026551712508164,
+    "scene": {
+      "file_id": "6b25e3b52db54981c18bbe99",
+      "format": "step-1",
+      "size": 305719,
+      "sha256": "b7f599ac1ae70f024f654ff89805d1cd2844c51b2ac50f42a27ef276bf5b0479"
+    }
+  },
+  "step-389-adapt-b": {
+    "title": "Reᴅ 389 · adapted B",
+    "rd": 389,
+    "mean": 0.5443323952470295,
+    "cells": 30534,
+    "xr": 8.030423070262971,
+    "scene": {
+      "file_id": "6b25e3b52db54981c18bbea8",
+      "format": "step-1",
+      "size": 556647,
+      "sha256": "129cfb15115257f7135354aff5b577e78a182e9c9565ce62bb770da0020e17b7"
+    }
+  }
+}
