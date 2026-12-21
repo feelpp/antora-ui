@@ -52,7 +52,7 @@ export function playback (parent, series, draw) {
   }
   function show (i) {
     frame = Math.max(0, Math.min(last, i))
-    const label = series.history ? 't = ' + time(frame) : time(frame) + ' s'
+    const label = series.history ? 't = ' + time(frame) + (series.unit ? ' ' + series.unit : '') : time(frame) + ' s'
     slider.value = frame
     slider.setAttribute('aria-valuetext', label)
     output.textContent = label + ' · ' + (frame + 1) + ' / ' + frames

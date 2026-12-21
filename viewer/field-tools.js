@@ -214,3 +214,85 @@ export function fieldTools (parent, canvas, data, panes, cleanup, draw) {
     },
   }
 }
+
+// Saved streamlines already include the simulation's integration and seeding.
+// The velocity mesh for a speed surface may differ from every pressure cut.
+export function recordedLayers (parent, data, pane, cleanup, draw) {
+  const { model, lines, volume, surfaces, cells, overlays } = data
+  if (!overlays) return
+  const row = document.createElement('div')
+  row.className = 'sim-field-tools'
+  parent.append(row)
+  let current = data.track.initial
+  const updates = []
+  function refresh (i = current) {
+    current = i
+    for (const update of updates) update(i)
+    draw()
+  }
+  if (overlays.lines && lines) {
+    const { toggle } = box(row, 'Streamlines', true, refresh)
+    const paint = lineLayer(pane, cleanup, false, surfaces ? 0 : 0.001)
+    updates.push((i) => paint(toggle.checked ? lines[i] : null))
+  }
+  if (surfaces) {
+    const select = document.createElement('select')
+    select.setAttribute('aria-label', 'Pressure plane')
+    for (const title of ['All planes', ...surfaces.map((s) => s.name), 'Off']) {
+      const option = document.createElement('option')
+      option.textContent = title
+      select.append(option)
+    }
+    const outer = surfaces.at(-1)
+    const shell = layer(pane, cleanup)
+    shell.mesh.getPoints().setData(outer.points, 3)
+    shell.mesh.getPolys().setData(outer.cells)
+    shell.mapper.setScalarVisibility(false)
+    shell.material.setOpacity(0.08)
+    shell.material.setColor(0.14, 0.38, 0.5)
+    row.append(select)
+    const { toggle, controls } = box(row, 'Outline', true, refresh)
+    controls.remove()
+    const opacity = slider(row, 'Pressure opacity', 0, 1, 0.7, 'any', refresh)
+    select.onchange = () => refresh()
+    updates.push(() => {
+      const index = select.selectedIndex
+      const chosen = surfaces[index - 1]
+      const visible = index <= surfaces.length
+      shell.actor.setVisibility(toggle.checked && chosen !== outer)
+      pane.actor.setVisibility(visible)
+      pane.material.setOpacity(opacity())
+      const next = chosen ? chosen.ids : cells
+      if (model.getPolys().getData() !== next) {
+        model.getPolys().setData(next)
+        model.modified()
+      }
+    })
+  }
+  if (volume && overlays.surface != null) {
+    const { toggle, controls } = box(row, 'Speed isosurface', true, refresh)
+    const { actor, mesh, material, mapper } = layer(pane, cleanup)
+    mapper.setScalarVisibility(false)
+    material.setColor(0.98, 0.36, 0.08)
+    const level = slider(controls, surfaces ? 'Speed / inlet mean' : 'Speed', 0, volume.max,
+      overlays.surface * volume.max, 'any', refresh)
+    const opacity = slider(controls, 'Surface opacity', 0.1, 1, 0.4, 'any', refresh)
+    const status = message(controls)
+    let previous, threshold
+    updates.push((i) => {
+      if (toggle.checked && (previous !== i || threshold !== level())) {
+        previous = i
+        threshold = level()
+        const geometry = contour(volume.points, null, volume.cells, volume.values(i), threshold)
+        mesh.getPoints().setData(geometry.points, 3)
+        mesh.getPolys().setData(geometry.cells)
+        mesh.modified()
+        status(geometry.cells.length ? '' : 'No crossing at this speed and time.')
+      }
+      material.setOpacity(opacity())
+      actor.setVisibility(toggle.checked && mesh.getNumberOfPoints() > 0)
+    })
+  }
+  refresh()
+  return refresh
+}

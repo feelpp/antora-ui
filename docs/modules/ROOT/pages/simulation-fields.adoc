@@ -287,3 +287,51 @@ Times start at zero and must increase.
 For each saved time, `fields.f32` holds the nodal concentration followed by the nodal chemical potential.
 The 3D reader expects a unit cube extruded in horizontal layers and uses the triangular faces at each available height.
 |===
+
+== Compare saved runs
+
+Keep the same study link. In the index, give compatible runs the same nonempty `group` and `scene.format`.
+Use a group for the same observable, units and coordinate system.
+Set `compare` to the key of a second run to open both together.
+Set `compareAll` to `true` to offer all three or four group members together.
+Readers can switch back to one run to see its complete history.
+
+The shared slider uses the intersection of saved physical times.
+For example, runs saved at 0, 0.1, 0.2 and at 0, 0.2, 0.4 offer only 0 and 0.2 together.
+The same rule applies to horizontal cuts on layered meshes.
+Set `states` to check the frame count, `timeUnit` for the label and `initial` for a zero-based opening frame.
+The default is the last available frame.
+
+[cols="1,3",options="header"]
+|===
+|Scene format |Data and controls
+
+|`tracer-1`
+|Set `dim` to 2 or 3. Each frame has one scalar per node and a row of mass, retention, norm, flux and extrema.
+In 3D the slider selects horizontal sections, while the history still describes the whole volume.
+
+|`paired-p1-1`
+|Give each of the two `components` a `name` and a two-number `range`.
+The viewer shows both nodal fields and their spatial means at the same time.
+
+|`gaussian-dg-1`
+|Set `gaussian` to the positive coefficient in `exp(-gaussian * distance²)`.
+Triangle corners retain independent traces. The reader reconstructs the exact field at the recorded centre and shows the signed error.
+The integral error comes from the quadrature history.
+
+|`section-flow-1`
+|Match `selector`, `Re`, `dim` and `cells` to the flow recording.
+Use `profiles` for the checked CSV files with computed centreline velocities and reference points.
+Volume data on a cube can supply a speed isosurface in addition to the planar fields.
+
+|`multi-plane-1`
+|Set `Re` to match the run. Select one or all pressure planes, or inspect the outer surface.
+Pressure is in Pa. The volume stores speed relative to the mean inlet speed.
+
+|`surface-1`
+|Use a VTK.js surface archive with one point scalar. Group runs from the same mesh to compare their values on a common colour range.
+|===
+
+For flow recordings, `"overlays": {"lines": true, "surface": 0.2}` shows the saved streamlines and starts the speed isosurface at 20% of the recorded maximum.
+Omit `surface` when the recording has no volume. The level control uses the field units.
+The viewer checks each profile's size and SHA-256 digest just as it checks field downloads.

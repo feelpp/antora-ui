@@ -1,7 +1,7 @@
 {{#if empty}}
   <div class="empty"></div>
 {{else}}
-<a class="page-card {{category-from-tags this 'application,machine,usecase,benchmark,example,report,manual,catalog'}}" href="{{{relativize pub.url}}}">
+<a class="page-card {{category-from-tags this 'application,machine,usecase,benchmark,example,report,manual,catalog'}}" href="{{{relativize pub.url}}}"{{#if topics}}{{#with asciidoc.attributes.page-card-keywords}} data-keywords="{{this}}"{{/with}}{{#with asciidoc.attributes.page-card-types}} data-types="{{this}}"{{/with}}{{/if}}>
   {{#if (or asciidoc.attributes.page-illustration (not topics))}}
   <div class="page-card-illustration">
     {{#if asciidoc.attributes.page-illustration}}
