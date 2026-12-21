@@ -317,6 +317,100 @@ test('paired fields share saved times, section height and full-domain measuremen
   assert.deepEqual(errors, [])
 })
 
+test('a data index enables independent vector and scalar tools on a single mesh', async (t) => {
+  const { first, toggle, select, ticks, runs, errors } = await setup(t)
+  const label = (name) => first.getByLabel(name, { exact: true })
+  runs.layers = {
+    ...runs.steady,
+    view: {
+      field: 'pressure',
+      streamlines: { field: 'velocity', x: 0.6, seeds: 3, visible: true },
+      isolines: { field: 'pressure', value: 15 },
+    },
+  }
+  runs.invalid = { ...runs.steady, view: { streamlines: { field: 'speed', x: 0.5, seeds: 2 } } }
+  await toggle.click()
+  await ticks.first().waitFor()
+  assert.equal(await first.locator('.sim-field-tools').count(), 0)
+  await select.selectOption('layers')
+  const flow = label('Streamlines')
+  await flow.waitFor()
+  assert.equal(await label('Field').inputValue(), 'Pressure (Pa)')
+  assert.equal(await label('Seeds').inputValue(), '3')
+  assert.ok(await flow.isChecked())
+  const canvas = first.locator('.sim-canvas')
+  const before = await canvas.screenshot()
+  await flow.uncheck()
+  const plain = await canvas.screenshot()
+  assert.ok(!plain.equals(before))
+  await label('Isolines').check()
+  assert.ok(!plain.equals(await canvas.screenshot()))
+  await label('Pressure (Pa)').fill('10')
+  await label('Scale').selectOption('symlog')
+  assert.equal(await label('Pressure (Pa) value').inputValue(), '10')
+  await flow.check()
+  await label('Seeds').press('ArrowRight')
+  assert.equal(await label('Seeds value').inputValue(), '4')
+  assert.ok(await first.evaluate((node) => node.scrollWidth <= node.clientWidth))
+  await select.selectOption('invalid')
+  await first.getByText(/Cannot display/).waitFor()
+  assert.ok(await first.getByText('Download fields').isVisible())
+  await select.selectOption('steady')
+  await ticks.first().waitFor()
+  assert.equal(await first.locator('.sim-field-tools').count(), 0)
+  assert.deepEqual(errors, [])
+})
+
+test('an isosurface follows saved frames while levels, color fields and cuts stay independent', async (t) => {
+  const { first, toggle, select, files, runs, errors } = await setup(t)
+  files.phase = phaseArchive()
+  runs.volume = {
+    scene: asset('phase', files.phase),
+    view: { isosurface: { field: 'concentration', value: 0.5, colorBy: 'chemical-potential', visible: true } },
+  }
+  await toggle.click()
+  await select.selectOption('volume')
+  const label = (name) => first.getByLabel(name, { exact: true })
+  const color = label('Color by')
+  const mode = label('View')
+  const level = label('Concentration c')
+  const time = label('Saved time')
+  const legend = first.locator('.sim-legend:visible strong')
+  const canvas = first.locator('.sim-canvas')
+  const energy = first.locator('.sim-quantities strong').last()
+  const message = first.locator('.sim-level-empty')
+  await color.waitFor()
+  assert.equal(await mode.inputValue(), 'Isosurface')
+  assert.equal(await label('Section height').isVisible(), false)
+  assert.deepEqual(await legend.allTextContents(), ['Chemical potential μ'])
+  const initial = await canvas.screenshot()
+  await level.fill('0.875')
+  assert.ok(!initial.equals(await canvas.screenshot()))
+  const opaque = await canvas.screenshot()
+  await label('Opacity').fill('0.4')
+  assert.ok(!opaque.equals(await canvas.screenshot()))
+  assert.equal(await energy.innerText(), '1')
+  await time.press('ArrowLeft')
+  assert.ok(await message.isVisible())
+  assert.match(await message.innerText(), /0.25 to 0.75/)
+  assert.equal(await energy.innerText(), '1.5')
+  await level.fill('0.5')
+  assert.ok(await message.isHidden())
+  await color.selectOption('')
+  assert.deepEqual(await legend.allTextContents(), ['Concentration c', 'Chemical potential μ'])
+  await mode.selectOption('Section')
+  await label('Section height').press('ArrowLeft')
+  assert.equal(await label('Section height').getAttribute('aria-valuetext'), 'z = 0.5')
+  assert.ok(await level.isHidden())
+  await mode.selectOption('Isosurface')
+  assert.equal(await level.inputValue(), '0.5')
+  assert.equal(await time.inputValue(), '1')
+  assert.ok(await first.evaluate((node) => node.scrollWidth <= node.clientWidth))
+  await toggle.click()
+  assert.equal(await first.locator('canvas').count(), 0)
+  assert.deepEqual(errors, [])
+})
+
 test('incomplete, mismatched and malformed archives keep the download and allow recovery', async (t) => {
   const { first, toggle, select, files, runs, ticks, errors } = await setup(t)
   const bad = {

@@ -10,6 +10,7 @@ import vtkPolyData from '@kitware/vtk.js/Common/DataModel/PolyData'
 import { readScene } from './dataset.js'
 import { regionRange, scaleControls } from './color-scale.js'
 import { study } from './study.js'
+import { fieldTools } from './field-tools.js'
 import { phaseTimeline, timeline } from './timeline.js'
 
 // Keep the legend and the rendered colors on the same piecewise RGB scale.
@@ -101,7 +102,8 @@ export async function show (view, url) {
 export function showStudy (view, url) {
   let selectedField
   const preferences = new Map()
-  return study(view, url, (target, { fields, points, cells, series, focus, sections }) => {
+  return study(view, url, (target, data) => {
+    const { fields, points, cells, series } = data
     const model = vtkPolyData.newInstance()
     model.getPoints().setData(points, 3)
     model.getPolys().setData(cells)
@@ -110,10 +112,11 @@ export function showStudy (view, url) {
     }
     const paired = Boolean(series && series.history)
     const title = series ? series.title : 'Steady flow'
-    const initialField = Math.max(0, fields.findIndex((field) => field.name === selectedField))
+    const selected = fields.findIndex((f) => f.name === selectedField)
+    const initialField = selected < 0 ? Math.max(0, fields.findIndex((f) => f.id === data.view.field)) : selected
     const onField = (field) => { selectedField = field.name }
     return render(target, {
-      model, recipe: { fields, title, paired }, series, sections, focus, initialField, onField, preferences,
+      ...data, model, recipe: { fields, title, paired }, initialField, onField, preferences,
     })
   })
 }
@@ -192,31 +195,58 @@ function pane (renderer, model, legend, options, cleanup, refresh) {
     for (let i = 0; i < raw.length; i++) colors[i] = position(raw[i])
     display.dataChange()
   }
-  return { material, bind, paint, range: controls.range, setRange: controls.setRange }
+  return {
+    renderer,
+    actor,
+    lookup,
+    material,
+    bind,
+    paint,
+    color: (v) => position(v),
+    range: controls.range,
+    setRange: controls.setRange,
+  }
 }
 
-function sliceControls (parent, sections, update) {
+function sliceControls (parent, sections, update, surface, layers, fields) {
   const box = element(parent, 'div', 'sim-section')
   box.innerHTML = `
-    <label>View <select><option>Cutaway</option><option>Section</option></select></label>
+    <label>View <select aria-label="View"><option>Cutaway</option><option>Section</option></select></label>
     <input type="range" min="0" step="1" aria-label="Section height">
     <output></output>`
   const mode = box.querySelector('select')
+  let color
+  if (surface) {
+    element(mode, 'option', '', 'Isosurface')
+    const label = element(box, 'label', '', 'Color by ')
+    color = element(label, 'select')
+    color.setAttribute('aria-label', 'Color by')
+    element(color, 'option', '', 'Both fields').value = ''
+    for (const field of fields) element(color, 'option', '', field.name).value = field.id
+    color.value = surface.colorBy || ''
+    if (surface.visible) mode.value = 'Isosurface'
+  }
   const slider = box.querySelector('input')
   slider.max = sections.levels.length - 1
   slider.value = slider.max
   const label = box.querySelector('output')
   const change = () => {
-    const k = slider.valueAsNumber
-    const solid = mode.selectedIndex === 0
+    const iso = mode.value === 'Isosurface'
+    slider.hidden = label.hidden = iso
+    if (surface) {
+      layers.showSurface(iso)
+      color.parentElement.hidden = !iso
+    }
+    const k = iso ? Number(slider.max) : slider.valueAsNumber
+    const solid = iso || mode.selectedIndex === 0
     const z = sections.levels[k]
     label.textContent = 'z = ' + z
     slider.setAttribute('aria-valuetext', label.textContent)
-    update(sections.cells(k, solid), solid ? 0 : z, z)
+    update(sections.cells(k, solid), solid ? 0 : z, z, iso, iso && color.value)
   }
+  if (color) color.onchange = change
   mode.onchange = slider.oninput = change
-  label.textContent = 'z = 1'
-  slider.setAttribute('aria-valuetext', label.textContent)
+  change()
 }
 
 function mount (view, data, cleanup) {
@@ -269,7 +299,11 @@ function mount (view, data, cleanup) {
   camera.setParallelProjection(true)
   let zoomed = Boolean(focus)
   let depth
+  let layers = null
+  let surface = false
+  let single = false
   const draw = () => {
+    if (layers) layers.update()
     renderer.resetCameraClippingRange()
     window3d.getRenderWindow().render()
   }
@@ -281,7 +315,7 @@ function mount (view, data, cleanup) {
     const y = (y0 + y1) / 2
     const z = (z0 + z1) / 2
     const radius = Math.hypot(x1 - x0, y1 - y0, z1 - z0)
-    const aspect = canvas.clientWidth / panes.length / canvas.clientHeight || 1
+    const aspect = canvas.clientWidth / (single ? 1 : panes.length) / canvas.clientHeight || 1
     camera.setFocalPoint(x, y, z)
     camera.setPosition(x, y, z + 2 * radius)
     camera.setViewUp(0, 1, 0)
@@ -289,12 +323,13 @@ function mount (view, data, cleanup) {
       camera.azimuth(25)
       camera.elevation(22)
     }
-    camera.setParallelScale(0.61 * Math.max((x1 - x0 + (z1 - z0) / 2) / aspect, y1 - y0 + z1 - z0))
+    const scale = 0.61 * Math.max((x1 - x0 + (z1 - z0) / 2) / aspect, y1 - y0 + z1 - z0)
+    camera.setParallelScale(surface ? 0.51 * radius / Math.min(1, aspect) : scale)
     draw()
   }
-  select.onchange = () => {
+  select.onchange = (event) => {
     const field = recipe.fields[select.selectedIndex]
-    if (onField && !recipe.paired) onField(field)
+    if (event && onField && !recipe.paired) onField(field)
     panes.forEach((pane, j) => {
       const current = recipe.paired ? recipe.fields[j] : field
       const key = JSON.stringify([recipe.title, current.name, current.unit, current.association])
@@ -350,15 +385,28 @@ function mount (view, data, cleanup) {
   }
   window3d.resize()
   select.onchange()
+  layers = fieldTools(controls, canvas, data, panes, cleanup, draw)
   if (sections) {
-    sliceControls(actions.parentElement, sections, (cells, bottom, top) => {
+    sliceControls(actions.parentElement, sections, (cells, bottom, top, iso, color) => {
       const wasSolid = !depth || depth[0] !== depth[1]
+      const layoutChanged = surface !== iso || single !== Boolean(color)
+      single = Boolean(color)
+      surface = iso
+      canvas.classList.toggle('sim-single', single)
+      controls.classList.toggle('sim-single', single)
+      panes.forEach((pane, i) => {
+        const show = !single || recipe.fields[i].id === color
+        legends[i].hidden = !show
+        pane.renderer.setDraw(show)
+        pane.renderer.setInteractive(show)
+        pane.renderer.setViewport(single ? 0 : i / 2, 0, single ? 1 : (i + 1) / 2, 1)
+      })
       depth = [bottom, top]
       model.getPolys().setData(cells)
       model.modified()
-      if (wasSolid !== (bottom !== top)) reset()
+      if (layoutChanged || wasSolid !== (bottom !== top)) reset()
       else draw()
-    })
+    }, data.view.isosurface, layers, recipe.fields)
   }
   if (series) {
     const arrays = recipe.fields.map((field) => model.getPointData().getArrayByName(field.name))

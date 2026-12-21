@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 import { strFromU8, unzipSync } from 'fflate'
 import { horizontalSections } from './sections.js'
+import { readView } from './view-options.js'
 
 // Field archives and VTK surface packages have independent limits. Inspect
 // the declared lengths before inflation, including entries we do not use.
@@ -53,18 +54,19 @@ function step (files, run) {
   const velocity = array(files['velocity.f32'], 3 * vertices)
   const speed = pressure.map((_, i) => Math.hypot(velocity[3 * i], velocity[3 * i + 1], velocity[3 * i + 2]))
   const fields = [
-    { name: 'Speed', unit: units.velocity, values: speed },
-    { name: 'Pressure', unit: units.pressure, values: pressure },
+    { id: 'speed', name: 'Speed', unit: units.velocity, values: speed },
+    { id: 'pressure', name: 'Pressure', unit: units.pressure, values: pressure },
   ]
   if (run.mean != null) {
     check(Number.isFinite(run.mean) && run.mean > 0)
     const axial = pressure.map((_, i) => velocity[3 * i] / run.mean)
-    fields.unshift({ name: 'Streamwise velocity / inlet mean', values: axial })
+    fields.unshift({ id: 'axial', name: 'Streamwise velocity / inlet mean', values: axial })
   }
   check(fields.every((field) => field.values.every(Number.isFinite)))
   // The full channel is about 70 times longer than it is high.
   const focus = Number.isFinite(run.xr) && run.xr > 0 ? [-1, run.xr + 1] : null
-  return { ...mesh(files['xyz.f32'], cells, vertices), fields, focus }
+  const vectors = [{ id: 'velocity', name: 'Velocity', values: velocity }]
+  return { ...mesh(files['xyz.f32'], cells, vertices), fields, focus, vectors }
 }
 
 function plate (files) {
@@ -99,7 +101,7 @@ function plate (files) {
     for (const value of data) limit = Math.max(limit, Math.abs(value))
   }
   check(limit > 0)
-  const field = { name: 'Streamwise velocity', unit: meta.velocity_unit, range: [-limit, limit] }
+  const field = { id: 'velocity-x', name: 'Streamwise velocity', unit: meta.velocity_unit, range: [-limit, limit] }
   const series = {
     title: 'Velocity over time',
     frames,
@@ -153,12 +155,14 @@ function phase (files) {
   const fields = ['Concentration c', 'Chemical potential μ'].map((name, j) => {
     const [min, max] = bounds[j]
     const limit = Math.max(Math.abs(min), Math.abs(max)) || 1
-    return { name, values: frame(0, j), range: j || min === max ? [-limit, limit] : bounds[j] }
+    const id = j ? 'chemical-potential' : 'concentration'
+    return { id, name, values: frame(0, j), range: j || min === max ? [-limit, limit] : bounds[j] }
   })
   return {
     points,
     cells: sections ? sections.cells(sections.levels.length - 1, true) : triangles(ids),
     sections,
+    tetrahedra: dimension === 3 ? ids : null,
     fields,
     // Model time is dimensionless. Play ten recorded samples per second.
     series: {
@@ -191,6 +195,6 @@ export function readFields (bytes, run) {
   check(Boolean(files['info.json']) !== Boolean(files['meta.json']))
   const format = files['info.json'] ? 'step-1' : files['fields.f32'] ? 'phase-1' : 'plate-1'
   check(run.scene.format == null || run.scene.format === format)
-  if (format === 'phase-1') return phase(files)
-  return format === 'step-1' ? step(files, run) : plate(files)
+  const data = format === 'phase-1' ? phase(files) : format === 'step-1' ? step(files, run) : plate(files)
+  return { ...data, view: readView(run.view, data) }
 }

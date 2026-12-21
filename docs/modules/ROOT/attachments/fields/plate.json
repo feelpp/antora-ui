@@ -1,6 +1,9 @@
 {
   "stokes-layer": {
     "title": "Oscillating plate",
+    "view": {
+      "isolines": { "field": "velocity-x", "value": 0 }
+    },
     "scene": {
       "file_id": "6b25e3b72db54981c18bbee8",
       "format": "plate-1",

@@ -33,6 +33,7 @@ When the plate is at rest and the whole field is zero, a single tick marks its v
 Use the arrow keys on the slider to move through the 3,200 states in increments of 0.0125 s.
 *Home* returns to the start and *End* selects 39.9875 s.
 Playback follows physical time and may skip frames on a slow device.
+Enable *Isolines* at 0 m/s to locate velocity reversals at each saved time.
 
 == Flow behind a step
 
@@ -41,6 +42,12 @@ xref:attachment$fields/step.json[Backward-facing step data index (JSON),role=stu
 Where does the flow reattach to the lower wall?
 Compare the four meshes at Re~D~ = 389.
 Negative streamwise velocity marks reverse flow.
+
+The white streamlines follow the saved velocity even when pressure colors the mesh.
+Move *Seed x* to shift the vertical line of starting points and adjust *Seeds* to change their number.
+Some starting points behind the step trace closed loops.
+Enable *Isolines* at zero to see where the streamwise velocity changes sign.
+A zero contour also occurs on no-slip walls. Use the profiles below to locate reattachment.
 
 Select *Pressure* on the base mesh.
 The inlet raises the maximum for the whole channel to 1.02 Pa, while the pressure near the step spans only 0.147 to 0.238 Pa.
@@ -81,6 +88,8 @@ Why do the domains grow while the amount of material stays nearly constant?
 Compare concentration on the left with chemical potential on the right.
 The concentration distinguishes the phases. Gradients of the chemical potential drive diffusion.
 The two views share a camera and a time slider.
+The dark line on both 2D fields follows the same concentration level.
+Move the concentration slider to see which domains cross that level.
 
 The viewer opens at the last saved state.
 Press *Play* to start again or select a time on either plot.
@@ -91,7 +100,13 @@ For instance, select *Sym log* for the chemical potential and leave the concentr
 The two *Range* menus work independently. *Rescale each frame* switches both together.
 Check the ticks when comparing frames because the same color can then represent different values.
 
-Choose *3D · Phase separation*, switch from *Cutaway* to *Section* and move the height slider to z = 0.5.
+Choose *3D · Phase separation*.
+The *Isosurface* view shows the interface at concentration 0.5, colored by chemical potential.
+Change *Color by* to *Both fields* to compare the same surface side by side.
+Try concentration 0.9 at model time 0.0036 to isolate the richer domains, then lower *Opacity* to look through them.
+Return to 0.5 before playing from the first frame.
+
+Switch *View* to *Section* and move the height slider to z = 0.5.
 Compare the middle of the cube with the illustration below.
 The measurements still cover the whole cube. Its free energy decreases from 0.6250 to 0.4670, while the mass changes by less than 9 × 10^-10^ throughout the run.
 Use *History (CSV)* to compare total energy with the sum of the bulk and gradient contributions.
@@ -143,6 +158,72 @@ Serve the page over HTTPS or localhost so that the browser can verify the digest
 A run with only an `archive` entry offers a download without showing a field from a different run.
 * Keep the index within 512 KiB and 200 runs.
 Each ZIP can contain up to 32 entries, 32 MiB compressed and 64 MiB uncompressed.
+
+=== Choose the tools for each run
+
+Put an optional `view` object next to `scene` in the data index.
+An omitted tool has no control. A declared tool starts off unless `visible` is true.
+The built-in viewer supplies the controls, geometry and rendering.
+The study supplies field identifiers and initial values, so authors can reuse these tools without adding scripts or stylesheets.
+
+For example, the step opens on pressure with velocity streamlines.
+Readers can also turn on the zero contour of the normalized streamwise velocity.
+
+[source,json]
+----
+{
+  "view": {
+    "field": "pressure",
+    "streamlines": { "field": "velocity", "x": 2.4, "seeds": 12, "visible": true },
+    "isolines": { "field": "axial", "value": 0 }
+  }
+}
+----
+
+The cube opens on one concentration level and colors it with another field.
+Omit `colorBy` for two synchronized views.
+
+[source,json]
+----
+{
+  "view": {
+    "isosurface": {
+      "field": "concentration",
+      "value": 0.5,
+      "colorBy": "chemical-potential",
+      "opacity": 1,
+      "visible": true
+    }
+  }
+}
+----
+
+[cols="1,3",options="header"]
+|===
+|Setting |Meaning
+
+|`field`
+|Initial background for a single field view. For `step-1` choose `pressure`, `speed` or `axial` (requires `mean`). For `plate-1` use `velocity-x`.
+The paired `phase-1` fields are `concentration` and `chemical-potential`.
+
+|`streamlines`
+|Use the planar vector `velocity` in `step-1`. Set `x` in mesh coordinates and `seeds` from 1 to 32. The seeds span the mesh height and those outside the fluid are skipped.
+The viewer interpolates the velocity on triangles and integrates in both directions using a midpoint step in arc length.
+It stops at a boundary, stagnation, a return to the seed or a length or step limit.
+
+|`isolines`
+|Choose a nodal scalar and a single `value` in field units for a 2D triangle mesh. All disconnected branches at that level appear together.
+The same isolines overlay both fields in a paired view.
+
+|`isosurface`
+|Choose a nodal scalar and a `value` for a 3D tetrahedral mesh. The viewer interpolates the level crossings on the edges, forms triangles and samples the displayed fields at the same intersections.
+Optional `opacity` ranges from 0.1 to 1. The default is 1.
+|===
+
+Contour values stay fixed as time and color limits change.
+When the field never crosses the chosen level, the viewer reports the range at that time.
+Interactive geometry is limited to 250,000 input elements per run.
+Use the archived fields and measured profiles for quantitative comparisons.
 
 == Supported field archives
 
