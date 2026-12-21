@@ -427,7 +427,8 @@ When the plate is at rest and the whole field is zero, a single tick marks its v
 <div class="paragraph">
 <p>Use the arrow keys on the slider to move through the 3,200 states in increments of 0.0125 s.
 <strong>Home</strong> returns to the start and <strong>End</strong> selects 39.9875 s.
-Playback follows physical time and may skip frames on a slow device.</p>
+Playback follows physical time and may skip frames on a slow device.
+Enable <strong>Isolines</strong> at 0 m/s to locate velocity reversals at each saved time.</p>
 </div>
 </div>
 </div>
@@ -441,6 +442,13 @@ Playback follows physical time and may skip frames on a slow device.</p>
 <p>Where does the flow reattach to the lower wall?
 Compare the four meshes at Re<sub>D</sub> = 389.
 Negative streamwise velocity marks reverse flow.</p>
+</div>
+<div class="paragraph">
+<p>The white streamlines follow the saved velocity even when pressure colors the mesh.
+Move <strong>Seed x</strong> to shift the vertical line of starting points and adjust <strong>Seeds</strong> to change their number.
+Some starting points behind the step trace closed loops.
+Enable <strong>Isolines</strong> at zero to see where the streamwise velocity changes sign.
+A zero contour also occurs on no-slip walls. Use the profiles below to locate reattachment.</p>
 </div>
 <div class="paragraph">
 <p>Select <strong>Pressure</strong> on the base mesh.
@@ -503,7 +511,9 @@ Use the matched profiles to compare velocities at the experimental probe locatio
 <p>Why do the domains grow while the amount of material stays nearly constant?
 Compare concentration on the left with chemical potential on the right.
 The concentration distinguishes the phases. Gradients of the chemical potential drive diffusion.
-The two views share a camera and a time slider.</p>
+The two views share a camera and a time slider.
+The dark line on both 2D fields follows the same concentration level.
+Move the concentration slider to see which domains cross that level.</p>
 </div>
 <div class="paragraph">
 <p>The viewer opens at the last saved state.
@@ -516,7 +526,14 @@ The two <strong>Range</strong> menus work independently. <strong>Rescale each fr
 Check the ticks when comparing frames because the same color can then represent different values.</p>
 </div>
 <div class="paragraph">
-<p>Choose <strong>3D · Phase separation</strong>, switch from <strong>Cutaway</strong> to <strong>Section</strong> and move the height slider to z = 0.5.
+<p>Choose <strong>3D · Phase separation</strong>.
+The <strong>Isosurface</strong> view shows the interface at concentration 0.5, colored by chemical potential.
+Change <strong>Color by</strong> to <strong>Both fields</strong> to compare the same surface side by side.
+Try concentration 0.9 at model time 0.0036 to isolate the richer domains, then lower <strong>Opacity</strong> to look through them.
+Return to 0.5 before playing from the first frame.</p>
+</div>
+<div class="paragraph">
+<p>Switch <strong>View</strong> to <strong>Section</strong> and move the height slider to z = 0.5.
 Compare the middle of the cube with the illustration below.
 The measurements still cover the whole cube. Its free energy decreases from 0.6250 to 0.4670, while the mass changes by less than 9 × 10<sup>-10</sup> throughout the run.
 Use <strong>History (CSV)</strong> to compare total energy with the sum of the bulk and gradient contributions.</p>
@@ -575,6 +592,9 @@ This is the index for the oscillating plate above.</p>
 <pre class="highlightjs highlight"><code class="language-json hljs" data-lang="json">{
   "stokes-layer": {
     "title": "Oscillating plate",
+    "view": {
+      "isolines": { "field": "velocity-x", "value": 0 }
+    },
     "scene": {
       "file_id": "6b25e3b72db54981c18bbee8",
       "format": "plate-1",
@@ -603,6 +623,90 @@ A run with only an <code>archive</code> entry offers a download without showing 
 Each ZIP can contain up to 32 entries, 32 MiB compressed and 64 MiB uncompressed.</p>
 </li>
 </ul>
+</div>
+<div class="sect2">
+<h3 id="_choose_the_tools_for_each_run"><a class="anchor" href="#_choose_the_tools_for_each_run"></a>5.1. Choose the tools for each run</h3>
+<div class="paragraph">
+<p>Put an optional <code>view</code> object next to <code>scene</code> in the data index.
+An omitted tool has no control. A declared tool starts off unless <code>visible</code> is true.
+The built-in viewer supplies the controls, geometry and rendering.
+The study supplies field identifiers and initial values, so authors can reuse these tools without adding scripts or stylesheets.</p>
+</div>
+<div class="paragraph">
+<p>For example, the step opens on pressure with velocity streamlines.
+Readers can also turn on the zero contour of the normalized streamwise velocity.</p>
+</div>
+<div class="listingblock">
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-json hljs" data-lang="json">{
+  "view": {
+    "field": "pressure",
+    "streamlines": { "field": "velocity", "x": 2.4, "seeds": 12, "visible": true },
+    "isolines": { "field": "axial", "value": 0 }
+  }
+}</code></pre>
+</div>
+</div>
+<div class="paragraph">
+<p>The cube opens on one concentration level and colors it with another field.
+Omit <code>colorBy</code> for two synchronized views.</p>
+</div>
+<div class="listingblock">
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-json hljs" data-lang="json">{
+  "view": {
+    "isosurface": {
+      "field": "concentration",
+      "value": 0.5,
+      "colorBy": "chemical-potential",
+      "opacity": 1,
+      "visible": true
+    }
+  }
+}</code></pre>
+</div>
+</div>
+<table class="tableblock frame-all grid-all stretch">
+<colgroup>
+<col style="width: 25%;">
+<col style="width: 75%;">
+</colgroup>
+<thead>
+<tr>
+<th class="tableblock halign-left valign-top">Setting</th>
+<th class="tableblock halign-left valign-top">Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>field</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Initial background for a single field view. For <code>step-1</code> choose <code>pressure</code>, <code>speed</code> or <code>axial</code> (requires <code>mean</code>). For <code>plate-1</code> use <code>velocity-x</code>.
+The paired <code>phase-1</code> fields are <code>concentration</code> and <code>chemical-potential</code>.</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>streamlines</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Use the planar vector <code>velocity</code> in <code>step-1</code>. Set <code>x</code> in mesh coordinates and <code>seeds</code> from 1 to 32. The seeds span the mesh height and those outside the fluid are skipped.
+The viewer interpolates the velocity on triangles and integrates in both directions using a midpoint step in arc length.
+It stops at a boundary, stagnation, a return to the seed or a length or step limit.</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>isolines</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Choose a nodal scalar and a single <code>value</code> in field units for a 2D triangle mesh. All disconnected branches at that level appear together.
+The same isolines overlay both fields in a paired view.</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>isosurface</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Choose a nodal scalar and a <code>value</code> for a 3D tetrahedral mesh. The viewer interpolates the level crossings on the edges, forms triangles and samples the displayed fields at the same intersections.
+Optional <code>opacity</code> ranges from 0.1 to 1. The default is 1.</p></td>
+</tr>
+</tbody>
+</table>
+<div class="paragraph">
+<p>Contour values stay fixed as time and color limits change.
+When the field never crosses the chosen level, the viewer reports the range at that time.
+Interactive geometry is limited to 250,000 input elements per run.
+Use the archived fields and measured profiles for quantitative comparisons.</p>
+</div>
 </div>
 </div>
 </div>

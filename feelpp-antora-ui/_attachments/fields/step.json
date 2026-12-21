@@ -1,6 +1,11 @@
 {
   "step-389-1-profile": {
     "title": "Reᴅ 389 · base mesh",
+    "view": {
+      "field": "pressure",
+      "streamlines": { "field": "velocity", "x": 2.4, "seeds": 12, "visible": true },
+      "isolines": { "field": "axial", "value": 0 }
+    },
     "rd": 389,
     "mean": 0.5443323952470295,
     "cells": 8800,
@@ -14,6 +19,11 @@
   },
   "step-389-2-profile": {
     "title": "Reᴅ 389 · fine mesh",
+    "view": {
+      "field": "pressure",
+      "streamlines": { "field": "velocity", "x": 2.4, "seeds": 12, "visible": true },
+      "isolines": { "field": "axial", "value": 0 }
+    },
     "rd": 389,
     "mean": 0.5443323952470295,
     "cells": 35200,
@@ -27,6 +37,11 @@
   },
   "step-389-adapt-a": {
     "title": "Reᴅ 389 · adapted A",
+    "view": {
+      "field": "pressure",
+      "streamlines": { "field": "velocity", "x": 2.4, "seeds": 12, "visible": true },
+      "isolines": { "field": "axial", "value": 0 }
+    },
     "rd": 389,
     "mean": 0.5443323952470295,
     "cells": 15528,
@@ -40,6 +55,11 @@
   },
   "step-389-adapt-b": {
     "title": "Reᴅ 389 · adapted B",
+    "view": {
+      "field": "pressure",
+      "streamlines": { "field": "velocity", "x": 2.4, "seeds": 12, "visible": true },
+      "isolines": { "field": "axial", "value": 0 }
+    },
     "rd": 389,
     "mean": 0.5443323952470295,
     "cells": 30534,
