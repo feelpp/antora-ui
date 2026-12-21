@@ -419,7 +419,10 @@ At 2 m, the computed velocity is only 0.00123 m/s.</p>
 <div class="paragraph">
 <p>Select a point on the history to jump to a time or on the vertical cut to choose the nearest probe.
 The solid line shows the computation and the dashed line shows the analytical solution.
-The field and both graphs use the same sample and the color scale stays fixed.</p>
+The field and both graphs use the same sample.
+Keep <strong>Range</strong> on <strong>Full run</strong> to compare colors over time.
+Choose <strong>Each frame</strong> to see weaker changes within a single frame.
+When the plate is at rest and the whole field is zero, a single tick marks its value.</p>
 </div>
 <div class="paragraph">
 <p>Use the arrow keys on the slider to move through the 3,200 states in increments of 0.0125 s.
@@ -440,9 +443,39 @@ Compare the four meshes at Re<sub>D</sub> = 389.
 Negative streamwise velocity marks reverse flow.</p>
 </div>
 <div class="paragraph">
-<p>Change <strong>Run</strong> while keeping <strong>Pressure</strong> or <strong>Speed</strong> selected.
-Check the color scale after each switch.
-<strong>Full domain</strong> shows the whole channel and <strong>Reattachment</strong> returns to the step.</p>
+<p>Select <strong>Pressure</strong> on the base mesh.
+The inlet raises the maximum for the whole channel to 1.02 Pa, while the pressure near the step spans only 0.147 to 0.238 Pa.
+The <strong>Near step</strong> range uses the nodes from one step height upstream to one step height past reattachment.
+Panning and zooming keep that interval fixed.
+<strong>Full domain</strong> shows the channel and its full range by default.
+<strong>Reattachment</strong> returns to the step.</p>
+</div>
+<div class="paragraph">
+<p>To compare meshes, choose <strong>Custom</strong>, enter 0.14 and 0.25 Pa and press <strong>Apply</strong>.
+Change <strong>Run</strong> and check that the same pressure has the same color.
+Each field keeps its own limits. Values outside those limits take the end colors.
+Choose <strong>Full field</strong> to see the extrema for the selected mesh.</p>
+</div>
+<div class="paragraph">
+<p>Use <strong>Scale</strong> to change how the colors are distributed.</p>
+</div>
+<div class="ulist">
+<ul>
+<li>
+<p><strong>Linear</strong> gives equal space to equal differences. Start here for the pressure recovery.</p>
+</li>
+<li>
+<p><strong>Log</strong> gives equal space to equal ratios. It requires a positive minimum.</p>
+</li>
+<li>
+<p><strong>Sym log</strong> preserves signs and zero. The mapping is nearly linear close to zero and logarithmic farther away.
+The transition scale is 1% of the larger absolute limit. If a new range includes zero or negative values, <strong>Log</strong> switches to <strong>Sym log</strong>.</p>
+</li>
+</ul>
+</div>
+<div class="paragraph">
+<p>Read the ticks in the original field units. These controls affect only the colors.
+The measurements, plots and downloads stay unchanged.</p>
 </div>
 <div class="imageblock">
 <div class="content">
@@ -455,7 +488,7 @@ Check the color scale after each switch.
 </div>
 <div class="paragraph">
 <p>The reattachment distance changes from 8.044 to 8.035 step heights between the base and fine meshes.
-The viewer interpolates the vertex values on triangles.
+The viewer maps vertex values to colors and interpolates those colors on triangles.
 Use the matched profiles to compare velocities at the experimental probe locations.</p>
 </div>
 </div>
@@ -477,7 +510,10 @@ The two views share a camera and a time slider.</p>
 Press <strong>Play</strong> to start again or select a time on either plot.
 Use <strong>Previous</strong> and <strong>Next</strong> to inspect adjacent frames or change the playback rate from 2 to 20 frames per second.
 The labels always show the recorded dimensionless model time.
-Each color scale is fixed for the run. <strong>Rescale each frame</strong> reveals weak fluctuations but changes the scale between frames.</p>
+Both legends start with fixed limits for the run.
+For instance, select <strong>Sym log</strong> for the chemical potential and leave the concentration on <strong>Linear</strong>.
+The two <strong>Range</strong> menus work independently. <strong>Rescale each frame</strong> switches both together.
+Check the ticks when comparing frames because the same color can then represent different values.</p>
 </div>
 <div class="paragraph">
 <p>Choose <strong>3D · Phase separation</strong>, switch from <strong>Cutaway</strong> to <strong>Section</strong> and move the height slider to z = 0.5.
