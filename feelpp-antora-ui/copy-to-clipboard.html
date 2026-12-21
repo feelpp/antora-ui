@@ -454,6 +454,61 @@ $ cd example</code></pre>
 </div>
 </div>
 </div>
+<div class="sect1">
+<h2 id="figure-exports"><a class="anchor" href="#figure-exports"></a>3. Reuse a figure in a report</h2>
+<div class="sectionbody">
+<div class="paragraph">
+<p>Download a CSV or copy the editable drawing into a paper.
+The links below describe a synthetic series with values 1, 3 and 2 at times 0, 1 and 2 seconds.</p>
+</div>
+<div class="imageblock">
+<div class="content">
+<img src="_images/sample-signal.svg" alt="Three samples of a dimensionless signal with a peak at one second" width="360">
+</div>
+</div>
+<div class="paragraph figure-exports">
+<p><a href="_attachments/plots/signal.csv" class="xref attachment">CSV</a>
+<a href="_attachments/plots/signal.tex" class="xref attachment">LaTeX file</a>
+<a href="_attachments/plots/signal.typ" class="xref attachment">Typst file</a></p>
+</div>
+<div class="paragraph">
+<p>Put one paragraph with the <code>figure-exports</code> role under each figure.
+Use local attachments from the same revision as the visible plot.
+Include only the formats you provide.
+The UI reads a source file when the reader requests a copy.
+There is no dependency on Plotly or a 3D viewer.</p>
+</div>
+<div class="listingblock">
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-asciidoc hljs" data-lang="asciidoc">[.figure-exports]
+xref:attachment$plots/signal.csv[CSV]
+xref:attachment$plots/signal.tex[LaTeX file]
+xref:attachment$plots/signal.typ[Typst file]</code></pre>
+</div>
+</div>
+<div class="ulist">
+<ul>
+<li>
+<p><strong>CSV</strong> downloads the table, including the coordinates for all samples.</p>
+</li>
+<li>
+<p><strong>Copy LaTeX</strong> takes one <code>tikzpicture</code> with its opening and closing commands on separate lines.
+Add <code>\usepackage{pgfplots}</code> and <code>\pgfplotsset{compat=1.18}</code> to the preamble.
+The downloaded file includes the document wrapper.</p>
+</li>
+<li>
+<p><strong>Copy Typst</strong> takes a single <code>#block(&#8230;&#8203;)[&#8230;&#8203;]</code> with the data inside the block.
+The downloaded file can start with one <code>#set page(&#8230;&#8203;)</code> line.</p>
+</li>
+</ul>
+</div>
+<div class="paragraph">
+<p>Use the links directly when reading offline or without scripts.
+If the browser blocks clipboard access, the UI selects the drawing source for manual copying.
+Serve the page and its attachments from the same origin to enable the copy buttons.</p>
+</div>
+</div>
+</div>
 <nav class="pagination">
   <span class="prev"><a href="source-highlighting.html">Source Highlighting</a></span>
   <span class="next"><a href="pseudocode.html">Pseudocode</a></span>

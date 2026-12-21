@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 204" width="360" height="204">
+  <title>Signal at zero, one and two seconds</title>
+  <rect width="360" height="204" fill="white"/>
+  <g font-family="sans-serif" font-size="14" fill="#192d3c">
+    <text x="12" y="16">Signal</text>
+    <path d="M36 22V152H326" stroke="#51677a" fill="none"/>
+    <path d="M36 32H326M36 72H326M36 112H326" stroke="#e0e6ea"/>
+    <g text-anchor="end">
+      <text x="26" y="157">0</text><text x="26" y="117">1</text>
+      <text x="26" y="77">2</text><text x="26" y="37">3</text>
+    </g>
+    <g text-anchor="middle">
+      <text x="36" y="173">0</text><text x="181" y="173">1</text>
+      <text x="326" y="173">2</text><text x="181" y="195">Time (s)</text>
+    </g>
+  </g>
+  <path d="M36 112L181 32L326 72" fill="none" stroke="#006b68" stroke-width="2.5"/>
+  <g fill="#006b68"><circle cx="36" cy="112" r="4"/><circle cx="181" cy="32" r="4"/><circle cx="326" cy="72" r="4"/></g>
+</svg>
