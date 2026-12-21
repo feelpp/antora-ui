@@ -9,7 +9,7 @@
     "url": "https://github.com/feelpp/antora-ui-default.git"
   },
   "engines": {
-    "node": ">= 10.0.0"
+    "node": ">=22.12.0"
   },
   "browserslist": [
     "last 2 versions"
@@ -94,9 +94,9 @@
     "generate-fontawesome-icon-defs": "node tasks/generate-fontawesome-icon-defs.js"
   },
   "dependencies": {
-    "@antora/cli": "^3.1.12",
+    "@antora/cli": "3.2.3",
     "@antora/collector-extension": "^1.0.1",
-    "@antora/site-generator": "^3.1.12",
+    "@antora/site-generator": "3.2.3",
     "@feelpp/antora-extensions": "1.0.0",
     "asciidoctor-jupyter": "^0.7.0",
     "asciidoctor-kroki": "^0.18.1",

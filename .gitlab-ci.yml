@@ -1,4 +1,4 @@
-image: node:10.14.2-stretch
+image: node:22-bookworm
 stages: [setup, verify, deploy]
 install:
   stage: setup
@@ -7,7 +7,7 @@ install:
     - .cache/npm
   script:
   - &npm_install
-    npm install --quiet --no-progress --cache=.cache/npm
+    npm ci --quiet --no-progress --cache=.cache/npm
 lint:
   stage: verify
   cache: &pull_cache
