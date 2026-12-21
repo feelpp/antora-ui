@@ -400,7 +400,7 @@ The plots and measurements work without WebGL.</p>
 </div>
 <div class="paragraph">
 <p>How far does the motion of the plate reach into the fluid?
-Press <strong>Play</strong> and switch between the five probe heights.</p>
+Keep <strong>80 steps per cycle</strong> selected, press <strong>Play</strong> and switch between the five probe heights.</p>
 </div>
 <div class="paragraph">
 <p>The viewer opens at 0.25 s. At 0.1 m above the plate, the computed velocity is 0.84595 m/s.
@@ -429,6 +429,14 @@ When the plate is at rest and the whole field is zero, a single tick marks its v
 <strong>Home</strong> returns to the start and <strong>End</strong> selects 39.9875 s.
 Playback follows physical time and may skip frames on a slow device.
 Enable <strong>Isolines</strong> at 0 m/s to locate velocity reversals at each saved time.</p>
+</div>
+<div class="paragraph">
+<p>Now select <strong>40 steps per cycle</strong> under <strong>Run</strong>.
+This calculation saved the probe histories without a field series.
+The viewer clears the previous field and offers <strong>Download run</strong>.
+At 2 m, the amplitude falls 1.637% below the periodic solution with 40 steps per cycle and 0.422% below it with 80.
+Check the rows for <code>stokes-coarse</code> and <code>stokes-layer</code> in the probe comparisons above.
+Select <strong>80 steps per cycle</strong> again to resume exploring the fields.</p>
 </div>
 </div>
 </div>
@@ -555,28 +563,31 @@ Use <strong>History (CSV)</strong> to compare total energy with the sum of the b
 <h2 id="_add_a_view_to_a_study"><a class="anchor" href="#_add_a_view_to_a_study"></a>4. Add a view to a study</h2>
 <div class="sectionbody">
 <div class="paragraph">
-<p>Store the data indexes under <code>attachments/fields/</code> in your Antora module.
-Put each link in its own paragraph with the role <code>study-view</code>.
-These are the links used above.</p>
+<p>For one interactive study, put a single link in its own paragraph.
+Save the <a href="#_prepare_the_data_index">plate index below</a> as <code>attachments/fields/plate.json</code> in the same Antora module as your page.
+Paste this line into the page, with a blank line on each side.</p>
 </div>
 <div class="listingblock">
 <div class="content">
-<pre class="highlightjs highlight"><code class="language-asciidoc hljs" data-lang="asciidoc">xref:attachment$fields/plate.json[Oscillating plate data index (JSON),role=study-view]
-
-xref:attachment$fields/step.json[Backward-facing step data index (JSON),role=study-view]
-
-xref:attachment$fields/phase.json[Cahn–Hilliard data index (JSON),role=study-view]</code></pre>
+<pre class="highlightjs highlight"><code class="language-asciidoc hljs" data-lang="asciidoc">xref:attachment$fields/plate.json[Oscillating plate data index (JSON),role=study-view]</code></pre>
 </div>
 </div>
 <div class="paragraph">
-<p><strong>Explore fields</strong> loads the first run in the index.
+<p>Antora resolves the attachment for the current component and version.
+The UI uses <code>role=study-view</code> to add <strong>Explore fields</strong> and the link text to name the panel.
+The link still opens the JSON when JavaScript is unavailable.
+Use a distinct description for each index and keep a figure, a measured value and a direct download in the article.</p>
+</div>
+<div class="paragraph">
+<p>The viewer starts with the first run in the index.
 Changing the run cancels a pending download.
 <strong>Close fields</strong> stops playback and releases the graphics context.
-Two views on one page have separate controls.</p>
+Group variants of one study in one index so readers can switch runs.
+To compare two studies in the same article, give each its own link and index.
+Each viewer has independent controls.</p>
 </div>
 <div class="paragraph">
-<p>Keep a static figure and a link to the measurements beside each view.
-For a single surface packaged as a VTK.js scene, use <code>role=vtk-scene</code> on the scene link.</p>
+<p>For a single surface packaged as a VTK.js scene, use <code>role=vtk-scene</code> on the scene link.</p>
 </div>
 </div>
 </div>
@@ -584,14 +595,16 @@ For a single surface packaged as a VTK.js scene, use <code>role=vtk-scene</code>
 <h2 id="_prepare_the_data_index"><a class="anchor" href="#_prepare_the_data_index"></a>5. Prepare the data index</h2>
 <div class="sectionbody">
 <div class="paragraph">
-<p>Use one JSON object with a key per run.
-This is the index for the oscillating plate above.</p>
+<p>This complete index drives the <a href="#_flow_above_an_oscillating_plate">oscillating plate example</a>.
+Each top-level key identifies a run. Keep the keys unique and use <code>title</code> for the label in the <strong>Run</strong> menu.
+The first entry supplies a field series in <code>scene</code> and offers a zero-velocity contour in <code>view</code>.
+The second supplies a downloadable <code>archive</code> of measurements.</p>
 </div>
 <div class="listingblock">
 <div class="content">
 <pre class="highlightjs highlight"><code class="language-json hljs" data-lang="json">{
   "stokes-layer": {
-    "title": "Oscillating plate",
+    "title": "80 steps per cycle",
     "view": {
       "isolines": { "field": "velocity-x", "value": 0 }
     },
@@ -600,6 +613,14 @@ This is the index for the oscillating plate above.</p>
       "format": "plate-1",
       "size": 3330885,
       "sha256": "04d3f5828363f56a12029120dbb1ca374f09e28c3e8c7169e5f9b50ad89945d7"
+    }
+  },
+  "stokes-coarse": {
+    "title": "40 steps per cycle",
+    "archive": {
+      "file_id": "6b25e3b52db54981c18bbeb8",
+      "size": 629949,
+      "sha256": "aa3fb0cbb77402706cdf3aa416da19985de29ef2d8d914fb3b1fd2d39d0c2796"
     }
   }
 }</code></pre>
@@ -611,8 +632,9 @@ This is the index for the oscillating plate above.</p>
 <p>Use a public <code>file_id</code> from Girder at <code>girder.math.unistra.fr</code> or a same-origin <code>href</code> relative to the index, such as <code>"href": "plate.zip"</code>.</p>
 </li>
 <li>
-<p>Give the exact ZIP size in bytes and the lowercase SHA-256 digest.
-Serve the page over HTTPS or localhost so that the browser can verify the digest.</p>
+<p>For a <code>scene</code>, give the exact ZIP size in bytes and the lowercase SHA-256 digest.
+Serve the page over HTTPS or localhost so the browser can verify the field archive before rendering.
+For a download-only <code>archive</code>, the browser follows a direct link. Readers can use the size and digest to check the file themselves.</p>
 </li>
 <li>
 <p>The run key supplies the label when <code>title</code> is absent.
@@ -620,12 +642,29 @@ A run with only an <code>archive</code> entry offers a download without showing 
 </li>
 <li>
 <p>Keep the index within 512 KiB and 200 runs.
-Each ZIP can contain up to 32 entries, 32 MiB compressed and 64 MiB uncompressed.</p>
+Each field ZIP can contain up to 32 entries, 32 MiB compressed and 64 MiB uncompressed.</p>
 </li>
 </ul>
 </div>
 <div class="sect2">
-<h3 id="_choose_the_tools_for_each_run"><a class="anchor" href="#_choose_the_tools_for_each_run"></a>5.1. Choose the tools for each run</h3>
+<h3 id="_publish_measurements_without_a_field"><a class="anchor" href="#_publish_measurements_without_a_field"></a>5.1. Publish measurements without a field</h3>
+<div class="paragraph">
+<p>When only some runs have fields, use <code>archive</code> alone for those with measurements and omit <code>scene</code> and <code>view</code>.
+If the whole study consists of measurements, link the data directly.
+The following excerpt works on its own and requires no viewer or JSON index.</p>
+</div>
+<div class="listingblock">
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-asciidoc hljs" data-lang="asciidoc">At 2 m, the amplitude error was −1.637% with 40 steps per cycle.
+https://girder.math.unistra.fr/api/v1/file/6b25e3b52db54981c18bbeb8/download[Download the probe histories (ZIP)]</code></pre>
+</div>
+</div>
+<div class="paragraph">
+<p>The <a href="https://girder.math.unistra.fr/api/v1/file/6b25e3b52db54981c18bbeb8/download">probe archive</a> contains the time series in <code>data/values.csv</code> and the error summary in <code>data/comparison.csv</code>.</p>
+</div>
+</div>
+<div class="sect2">
+<h3 id="_choose_the_tools_for_each_run"><a class="anchor" href="#_choose_the_tools_for_each_run"></a>5.2. Choose the tools for each run</h3>
 <div class="paragraph">
 <p>Put an optional <code>view</code> object next to <code>scene</code> in the data index.
 An omitted tool has no control. A declared tool starts off unless <code>visible</code> is true.
@@ -706,6 +745,13 @@ Optional <code>opacity</code> ranges from 0.1 to 1. The default is 1.</p></td>
 When the field never crosses the chosen level, the viewer reports the range at that time.
 Interactive geometry is limited to 250,000 input elements per run.
 Use the archived fields and measured profiles for quantitative comparisons.</p>
+</div>
+<div class="paragraph">
+<p>If a field fails to open, check its download, size and digest first.
+Try the same entry without <code>view</code>. If it opens, restore one tool at a time.
+Check the field identifier, mesh dimension and level against the saved data.
+For example, <code>velocity-x</code> is a scalar on the plate and cannot supply streamlines.
+An empty contour at a single time can be correct even when the level occurs elsewhere in the series.</p>
 </div>
 </div>
 </div>

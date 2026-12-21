@@ -1,6 +1,6 @@
 {
   "stokes-layer": {
-    "title": "Oscillating plate",
+    "title": "80 steps per cycle",
     "view": {
       "isolines": { "field": "velocity-x", "value": 0 }
     },
@@ -9,6 +9,14 @@
       "format": "plate-1",
       "size": 3330885,
       "sha256": "04d3f5828363f56a12029120dbb1ca374f09e28c3e8c7169e5f9b50ad89945d7"
+    }
+  },
+  "stokes-coarse": {
+    "title": "40 steps per cycle",
+    "archive": {
+      "file_id": "6b25e3b52db54981c18bbeb8",
+      "size": 629949,
+      "sha256": "aa3fb0cbb77402706cdf3aa416da19985de29ef2d8d914fb3b1fd2d39d0c2796"
     }
   }
 }
