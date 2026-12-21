@@ -46,3 +46,41 @@ You can try this behavior below:
 $ mkdir example
 $ cd example
 ----
+
+[#figure-exports]
+== Reuse a figure in a report
+
+Download a CSV or copy the editable drawing into a paper.
+The links below describe a synthetic series with values 1, 3 and 2 at times 0, 1 and 2 seconds.
+
+image::sample-signal.svg[Three samples of a dimensionless signal with a peak at one second,360]
+
+[.figure-exports]
+xref:attachment$plots/signal.csv[CSV]
+xref:attachment$plots/signal.tex[LaTeX file]
+xref:attachment$plots/signal.typ[Typst file]
+
+Put one paragraph with the `figure-exports` role under each figure.
+Use local attachments from the same revision as the visible plot.
+Include only the formats you provide.
+The UI reads a source file when the reader requests a copy.
+There is no dependency on Plotly or a 3D viewer.
+
+[source,asciidoc]
+----
+[.figure-exports]
+xref:attachment$plots/signal.csv[CSV]
+xref:attachment$plots/signal.tex[LaTeX file]
+xref:attachment$plots/signal.typ[Typst file]
+----
+
+* *CSV* downloads the table, including the coordinates for all samples.
+* *Copy LaTeX* takes one `tikzpicture` with its opening and closing commands on separate lines.
+Add `+\usepackage{pgfplots}+` and `+\pgfplotsset{compat=1.18}+` to the preamble.
+The downloaded file includes the document wrapper.
+* *Copy Typst* takes a single `#block(...)[...]` with the data inside the block.
+The downloaded file can start with one `#set page(...)` line.
+
+Use the links directly when reading offline or without scripts.
+If the browser blocks clipboard access, the UI selects the drawing source for manual copying.
+Serve the page and its attachments from the same origin to enable the copy buttons.

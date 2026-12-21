@@ -1,0 +1,68 @@
+/*
+ * SPDX-FileContributor: Christophe Prud'homme <christophe.prudhomme@feelpp.org>
+ * SPDX-FileCopyrightText: 2026 University of Strasbourg
+ * SPDX-License-Identifier: MPL-2.0
+ */
+
+.doc .figure-exports > p,
+.doc .figure-copy {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem 0.75rem;
+  font-size: 0.9rem;
+}
+
+.doc .figure-exports > p {
+  margin-bottom: 0.3rem;
+}
+
+.doc .figure-exports a,
+.doc .figure-copy button {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
+
+.doc .figure-copy button {
+  background: #f3f8fc;
+  border: 1px solid #a6bfd3;
+  color: #174e76;
+  border-radius: 0.35rem;
+  cursor: pointer;
+  font: inherit;
+  font-weight: 600;
+  padding: 0.4rem 0.75rem;
+}
+
+.doc .figure-copy button:hover {
+  background: #e2eff8;
+}
+
+.doc .figure-copy button:focus-visible,
+.doc .figure-exports a:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}
+
+.doc .figure-copy[aria-busy] button {
+  cursor: progress;
+}
+
+.doc .figure-copy [role="status"]:empty {
+  display: none;
+}
+
+.doc .figure-copy textarea {
+  width: 100%;
+  min-width: 0;
+  padding: 0.5rem;
+  font: 0.85rem/1.4 monospace;
+  resize: vertical;
+}
+
+@media print {
+  .doc .figure-copy {
+    display: none;
+  }
+}
