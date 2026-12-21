@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 import { strFromU8, unzipSync } from 'fflate'
+import { horizontalSections } from './sections.js'
 
 // Field archives and VTK surface packages have independent limits. Inspect
 // the declared lengths before inflation, including entries we do not use.
@@ -7,6 +8,7 @@ export const maxBytes = 32 * 1024 * 1024
 const entries = new Set([
   'info.json', 'xyz.f32', 'triangles.u32', 'pressure.f32', 'velocity.f32',
   'meta.json', 'points', 'cells', 'velocity', 'probes', 'finite',
+  'cells.u32', 'fields.f32',
 ])
 
 function check (ok) {
@@ -30,19 +32,23 @@ function mesh (points, cells, nodes) {
   return { points: array(points, nodes * 3), cells }
 }
 
-function step (files, run) {
-  const info = JSON.parse(strFromU8(files['info.json']))
-  const { vertices, triangle_count: triangles, units } = info
-  check(info.format === 'step-1' && count(vertices) && count(triangles))
-  check(units.xyz === 'S' && units.velocity === 'm/s' && units.pressure === 'Pa')
-  check(run.cells == null || run.cells === triangles)
-  check(run.rd == null || run.rd === info.Re_D)
-  const ids = array(files['triangles.u32'], triangles * 3, Uint32Array)
-  const cells = new Uint32Array(triangles * 4)
-  for (let i = 0; i < triangles; i++) {
+function triangles (ids) {
+  const cells = new Uint32Array(ids.length / 3 * 4)
+  for (let i = 0; i < ids.length / 3; i++) {
     cells[i * 4] = 3
     cells.set(ids.subarray(i * 3, i * 3 + 3), i * 4 + 1)
   }
+  return cells
+}
+
+function step (files, run) {
+  const info = JSON.parse(strFromU8(files['info.json']))
+  const { vertices, triangle_count: countCells, units } = info
+  check(info.format === 'step-1' && count(vertices) && count(countCells))
+  check(units.xyz === 'S' && units.velocity === 'm/s' && units.pressure === 'Pa')
+  check(run.cells == null || run.cells === countCells)
+  check(run.rd == null || run.rd === info.Re_D)
+  const cells = triangles(array(files['triangles.u32'], countCells * 3, Uint32Array))
   const pressure = array(files['pressure.f32'], vertices)
   const velocity = array(files['velocity.f32'], 3 * vertices)
   const speed = pressure.map((_, i) => Math.hypot(velocity[3 * i], velocity[3 * i + 1], velocity[3 * i + 2]))
@@ -95,8 +101,11 @@ function plate (files) {
   check(limit > 0)
   const field = { name: 'Streamwise velocity', unit: meta.velocity_unit, range: [-limit, limit] }
   const series = {
+    title: 'Velocity over time',
     frames,
-    dt,
+    interval: dt,
+    time: (i) => Number((i * dt).toPrecision(12)),
+    initial: Math.min(frames - 1, Math.max(1, Math.round(0.25 / dt))),
     probes,
     measured,
     reference,
@@ -107,6 +116,62 @@ function plate (files) {
     frame: (i) => velocity.subarray(i * nodes, (i + 1) * nodes),
   }
   return { ...geometry, fields: [{ ...field, values: series.frame(0) }], series }
+}
+
+const columns = ['time', 'mass', 'bulk', 'gradient', 'energy', 'min_c', 'max_c', 'min_mu', 'max_mu']
+
+function phase (files) {
+  const meta = JSON.parse(strFromU8(files['meta.json']))
+  const { nodes, cells, dimension, history } = meta
+  check((dimension === 2 || dimension === 3) && count(nodes) && count(cells))
+  check(Array.isArray(history) && history.length >= 2 && history[0][0] === 0)
+  check(Array.isArray(meta.columns) && meta.columns.length === columns.length)
+  check(columns.every((key, j) => meta.columns[j] === key))
+  const points = array(files['xyz.f32'], 3 * nodes)
+  const ids = array(files['cells.u32'], (dimension + 1) * cells, Uint32Array)
+  check(ids.every((v) => v < nodes))
+  const data = array(files['fields.f32'], 2 * nodes * history.length)
+  const frame = (i, j) => data.subarray((2 * i + j) * nodes, (2 * i + j + 1) * nodes)
+  const bounds = [[Infinity, -Infinity], [Infinity, -Infinity]]
+  for (const [i, row] of history.entries()) {
+    check(Array.isArray(row) && row.length === columns.length && row.every(Number.isFinite))
+    check(!i || row[0] > history[i - 1][0])
+    check(Math.abs(row[2] + row[3] - row[4]) <= 1e-12 * Math.max(1, Math.abs(row[4])))
+    for (let j = 0; j < 2; j++) {
+      let min = Infinity
+      let max = -Infinity
+      for (const value of frame(i, j)) {
+        min = Math.min(min, value)
+        max = Math.max(max, value)
+      }
+      check(Math.fround(row[5 + 2 * j]) === min && Math.fround(row[6 + 2 * j]) === max)
+      bounds[j][0] = Math.min(bounds[j][0], min)
+      bounds[j][1] = Math.max(bounds[j][1], max)
+    }
+  }
+  const sections = dimension === 3 ? horizontalSections(points, ids) : null
+  const fields = ['Concentration c', 'Chemical potential μ'].map((name, j) => {
+    const [min, max] = bounds[j]
+    const limit = Math.max(Math.abs(min), Math.abs(max)) || 1
+    return { name, values: frame(0, j), range: j || min === max ? [-limit, limit] : bounds[j] }
+  })
+  return {
+    points,
+    cells: sections ? sections.cells(sections.levels.length - 1, true) : triangles(ids),
+    sections,
+    fields,
+    // Model time is dimensionless. Play ten recorded samples per second.
+    series: {
+      title: 'Cahn–Hilliard',
+      history,
+      columns,
+      frame,
+      time: (i) => history[i][0],
+      frames: history.length,
+      initial: history.length - 1,
+      interval: 0.1,
+    },
+  }
 }
 
 export function readFields (bytes, run) {
@@ -124,7 +189,8 @@ export function readFields (bytes, run) {
     },
   })
   check(Boolean(files['info.json']) !== Boolean(files['meta.json']))
-  const format = files['info.json'] ? 'step-1' : 'plate-1'
+  const format = files['info.json'] ? 'step-1' : files['fields.f32'] ? 'phase-1' : 'plate-1'
   check(run.scene.format == null || run.scene.format === format)
+  if (format === 'phase-1') return phase(files)
   return format === 'step-1' ? step(files, run) : plate(files)
 }
