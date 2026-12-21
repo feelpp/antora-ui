@@ -387,7 +387,7 @@ MathJax.Hub.Config({
 <div id="preamble">
 <div class="sectionbody">
 <div class="paragraph">
-<p>Select <strong>Explore fields</strong> to load either example.
+<p>Select <strong>Explore fields</strong> to load an example.
 The plots and measurements work without WebGL.</p>
 </div>
 </div>
@@ -461,18 +461,58 @@ Use the matched profiles to compare velocities at the experimental probe locatio
 </div>
 </div>
 <div class="sect1">
-<h2 id="_add_a_view_to_a_study"><a class="anchor" href="#_add_a_view_to_a_study"></a>3. Add a view to a study</h2>
+<h2 id="_cahnhilliard_phase_separation"><a class="anchor" href="#_cahnhilliard_phase_separation"></a>3. Cahn–Hilliard phase separation</h2>
+<div class="sectionbody">
+<div class="paragraph">
+<p><a href="_attachments/fields/phase.json" class="xref attachment study-view">Cahn–Hilliard data index (JSON)</a></p>
+</div>
+<div class="paragraph">
+<p>Why do the domains grow while the amount of material stays nearly constant?
+Compare concentration on the left with chemical potential on the right.
+The concentration distinguishes the phases. Gradients of the chemical potential drive diffusion.
+The two views share a camera and a time slider.</p>
+</div>
+<div class="paragraph">
+<p>The viewer opens at the last saved state.
+Press <strong>Play</strong> to start again or select a time on either plot.
+Use <strong>Previous</strong> and <strong>Next</strong> to inspect adjacent frames or change the playback rate from 2 to 20 frames per second.
+The labels always show the recorded dimensionless model time.
+Each color scale is fixed for the run. <strong>Rescale each frame</strong> reveals weak fluctuations but changes the scale between frames.</p>
+</div>
+<div class="paragraph">
+<p>Choose <strong>3D · Phase separation</strong>, switch from <strong>Cutaway</strong> to <strong>Section</strong> and move the height slider to z = 0.5.
+Compare the middle of the cube with the illustration below.
+The measurements still cover the whole cube. Its free energy decreases from 0.6250 to 0.4670, while the mass changes by less than 9 × 10<sup>-10</sup> throughout the run.
+Use <strong>History (CSV)</strong> to compare total energy with the sum of the bulk and gradient contributions.</p>
+</div>
+<div class="imageblock">
+<div class="content">
+<img src="https://docs.feelpp.org/toolboxes/latest/cfpdes/_images/cahn-hilliard/spinodal-3d.png" alt="Concentration on the middle horizontal plane of the cube at three saved times" width="700">
+</div>
+</div>
+<div class="paragraph">
+<p><a href="https://docs.feelpp.org/toolboxes/latest/cfpdes/cahn-hilliard/index.html">Cahn–Hilliard study</a> ·
+<a href="https://docs.feelpp.org/toolboxes/latest/cfpdes/_attachments/phase/spinodal-2d/history.csv">Square (CSV)</a> ·
+<a href="https://docs.feelpp.org/toolboxes/latest/cfpdes/_attachments/phase/spinodal-3d/history.csv">Cube (CSV)</a> ·
+<a href="https://docs.feelpp.org/toolboxes/latest/cfpdes/_attachments/phase/phase-2d/history.csv">Sine wave (CSV)</a></p>
+</div>
+</div>
+</div>
+<div class="sect1">
+<h2 id="_add_a_view_to_a_study"><a class="anchor" href="#_add_a_view_to_a_study"></a>4. Add a view to a study</h2>
 <div class="sectionbody">
 <div class="paragraph">
 <p>Store the data indexes under <code>attachments/fields/</code> in your Antora module.
 Put each link in its own paragraph with the role <code>study-view</code>.
-These are the two links used above.</p>
+These are the links used above.</p>
 </div>
 <div class="listingblock">
 <div class="content">
 <pre class="highlightjs highlight"><code class="language-asciidoc hljs" data-lang="asciidoc">xref:attachment$fields/plate.json[Oscillating plate data index (JSON),role=study-view]
 
-xref:attachment$fields/step.json[Backward-facing step data index (JSON),role=study-view]</code></pre>
+xref:attachment$fields/step.json[Backward-facing step data index (JSON),role=study-view]
+
+xref:attachment$fields/phase.json[Cahn–Hilliard data index (JSON),role=study-view]</code></pre>
 </div>
 </div>
 <div class="paragraph">
@@ -488,7 +528,7 @@ For a single surface packaged as a VTK.js scene, use <code>role=vtk-scene</code>
 </div>
 </div>
 <div class="sect1">
-<h2 id="_prepare_the_data_index"><a class="anchor" href="#_prepare_the_data_index"></a>4. Prepare the data index</h2>
+<h2 id="_prepare_the_data_index"><a class="anchor" href="#_prepare_the_data_index"></a>5. Prepare the data index</h2>
 <div class="sectionbody">
 <div class="paragraph">
 <p>Use one JSON object with a key per run.
@@ -531,10 +571,10 @@ Each ZIP can contain up to 32 entries, 32 MiB compressed and 64 MiB uncompressed
 </div>
 </div>
 <div class="sect1">
-<h2 id="_supported_field_archives"><a class="anchor" href="#_supported_field_archives"></a>5. Supported field archives</h2>
+<h2 id="_supported_field_archives"><a class="anchor" href="#_supported_field_archives"></a>6. Supported field archives</h2>
 <div class="sectionbody">
 <div class="paragraph">
-<p>The two layouts below use little-endian 32-bit floating-point values and unsigned 32-bit indices.
+<p>The layouts below use little-endian 32-bit floating-point values and unsigned 32-bit indices.
 The optional <code>scene.format</code> must match the layout.
 The viewer checks dimensions, finite values and vertex indices before rendering.</p>
 </div>
@@ -563,6 +603,15 @@ The index can supply <code>mean</code> in m/s and <code>xr</code> in step height
 <code>points</code> stores coordinate triples and each triangle in <code>cells</code> starts with the count 3.
 <code>velocity</code>, <code>probes</code> and <code>finite</code> store successive frames in m/s, starting at time zero.
 Each probe must lie on a cut vertex and match the exported velocity there to within 10<sup>-6</sup> m/s.</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>phase-1</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>meta.json</code> declares <code>dimension</code>, <code>nodes</code>, <code>cells</code>, <code>columns</code> and <code>history</code>.
+Each row gives <code>time, mass, bulk, gradient, energy, min_c, max_c, min_mu, max_mu</code> in that order.
+Times start at zero and must increase.
+<code>xyz.f32</code> stores coordinate triples. Use three zero-based indices per triangle or four per tetrahedron in <code>cells.u32</code>.
+For each saved time, <code>fields.f32</code> holds the nodal concentration followed by the nodal chemical potential.
+The 3D reader expects a unit cube extruded in horizontal layers and uses the triangular faces at each available height.</p></td>
 </tr>
 </tbody>
 </table>
