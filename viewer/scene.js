@@ -4,12 +4,16 @@ import vtkActor from '@kitware/vtk.js/Rendering/Core/Actor'
 import vtkMapper from '@kitware/vtk.js/Rendering/Core/Mapper'
 import vtkColorTransferFunction from '@kitware/vtk.js/Rendering/Core/ColorTransferFunction'
 import vtkGenericRenderWindow from '@kitware/vtk.js/Rendering/Misc/GenericRenderWindow'
+import vtkDataArray from '@kitware/vtk.js/Common/Core/DataArray'
+import vtkPolyData from '@kitware/vtk.js/Common/DataModel/PolyData'
 import { readScene } from './dataset.js'
+import { study } from './study.js'
+import { timeline } from './timeline.js'
 
 // Keep the legend and the rendered colors on the same piecewise RGB scale.
 const colors = ['#222462', '#245ebb', '#149eb2', '#4bc18a', '#b8d85d', '#ffdf58']
 const number = new Intl.NumberFormat('en', { maximumSignificantDigits: 3, useGrouping: false })
-const format = (value) => Math.abs(value) < 1e-12 ? '0' : number.format(value)
+const format = (value) => value && Math.abs(value) < 1e-4 ? value.toExponential(2) : number.format(value)
 
 function element (parent, tag, className, text) {
   const node = document.createElement(tag)
@@ -38,6 +42,7 @@ function frame (parent, recipe) {
   const controls = element(parent, 'div', 'sim-controls')
   const dropdown = element(controls, 'label', 'sim-field', 'Field')
   const select = element(dropdown, 'select')
+  select.setAttribute('aria-label', 'Field')
   for (const field of recipe.fields) {
     element(select, 'option', '', field.name + (field.unit ? ' (' + field.unit + ')' : ''))
   }
@@ -50,8 +55,8 @@ function frame (parent, recipe) {
   return { canvas, select, ticks, controls, actions }
 }
 
-function scale (values, ticks) {
-  const [min, max] = values.getRange()
+function scale (values, ticks, range) {
+  const [min, max] = range || values.getRange()
   const lookup = vtkColorTransferFunction.newInstance()
   colors.forEach((hex, i) => {
     const [r, g, b] = hex.slice(1).match(/../g).map((part) => parseInt(part, 16) / 255)
@@ -83,25 +88,75 @@ export async function show (view, url) {
   if (!response.ok || Number(response.headers.get('Content-Length')) > 16 * 1024 * 1024) {
     throw new Error('Scene download failed')
   }
-  const { model, recipe, deform } = readScene(new Uint8Array(await response.arrayBuffer()))
+  return render(view, readScene(new Uint8Array(await response.arrayBuffer())))
+}
+
+export function showStudy (view, url) {
+  let selectedField
+  return study(view, url, (target, { fields, points, cells, series, focus }) => {
+    const model = vtkPolyData.newInstance()
+    model.getPoints().setData(points, 3)
+    model.getPolys().setData(cells)
+    for (const { name, values } of fields) {
+      model.getPointData().addArray(vtkDataArray.newInstance({ name, values }))
+    }
+    const title = series ? 'Velocity over time' : 'Steady flow'
+    const initialField = Math.max(0, fields.findIndex((field) => field.name === selectedField))
+    const onField = (field) => { selectedField = field.name }
+    return render(target, { model, recipe: { fields, title }, series, focus, initialField, onField })
+  })
+}
+
+function render (view, data) {
+  const cleanup = []
+  function dispose () {
+    while (cleanup.length) cleanup.pop()()
+    view.onfullscreenchange = null
+  }
+  try {
+    mount(view, data, cleanup)
+    return dispose
+  } catch (error) {
+    dispose()
+    throw error
+  }
+}
+
+function mount (view, { model, recipe, deform, series, focus, initialField = 0, onField }, cleanup) {
+  cleanup.push(() => model.delete())
   view.replaceChildren()
   const { canvas, select, ticks, controls, actions } = frame(view, recipe)
+  select.selectedIndex = initialField
   const window3d = vtkGenericRenderWindow.newInstance({
     background: [0.964, 0.977, 0.99],
     listenWindowResize: false,
   })
+  cleanup.push(() => window3d.delete())
   window3d.setContainer(canvas)
-  // Probe the same canvas that VTK will render into.
-  if (!canvas.querySelector('canvas').getContext('webgl2')) {
-    window3d.delete()
-    throw new Error('WebGL unavailable')
-  }
+  const context = canvas.querySelector('canvas').getContext('webgl2')
+  if (!context) throw new Error('WebGL unavailable')
+  const lose = context.getExtension('WEBGL_lose_context')
+  if (lose) cleanup.unshift(() => lose.loseContext())
   const renderer = window3d.getRenderer()
+  const interactor = window3d.getInteractor()
+  const renderWindow = window3d.getRenderWindow()
+  cleanup.unshift(() => {
+    interactor.delete()
+    renderer.delete()
+    renderWindow.delete()
+  })
   const mapper = vtkMapper.newInstance()
   mapper.setInputData(model)
   mapper.setUseLookupTableScalarRange(true)
   mapper.setColorModeToMapScalars()
   const actor = vtkActor.newInstance()
+  let lookup
+  cleanup.push(() => {
+    renderer.removeActor(actor)
+    actor.delete()
+    mapper.delete()
+    if (lookup) lookup.delete()
+  })
   actor.setMapper(mapper)
   const material = actor.getProperty()
   material.setEdgeColor(0.13, 0.19, 0.28)
@@ -110,17 +165,19 @@ export async function show (view, url) {
   renderer.addActor(actor)
   const camera = renderer.getActiveCamera()
   camera.setParallelProjection(true)
+  let zoomed = Boolean(focus)
   const draw = () => {
     renderer.resetCameraClippingRange()
     window3d.getRenderWindow().render()
   }
   function reset () {
-    const [x0, x1, y0, y1, z0, z1] = model.getBounds()
+    const [left, right, y0, y1, z0, z1] = model.getBounds()
+    const [x0, x1] = zoomed ? focus : [left, right]
     const x = (x0 + x1) / 2
     const y = (y0 + y1) / 2
     const z = (z0 + z1) / 2
     const radius = Math.hypot(x1 - x0, y1 - y0, z1 - z0)
-    const aspect = canvas.clientWidth / canvas.clientHeight
+    const aspect = canvas.clientWidth / canvas.clientHeight || 1
     camera.setFocalPoint(x, y, z)
     camera.setPosition(x, y, z + 2 * radius)
     camera.setViewUp(0, 1, 0)
@@ -133,12 +190,16 @@ export async function show (view, url) {
   }
   select.onchange = () => {
     const field = recipe.fields[select.selectedIndex]
+    if (onField) onField(field)
     const cell = field.association === 'cell'
     const values = (cell ? model.getCellData() : model.getPointData()).getArrayByName(field.name)
     if (cell) mapper.setScalarModeToUseCellFieldData()
     else mapper.setScalarModeToUsePointFieldData()
     mapper.setColorByArrayName(field.name)
-    mapper.setLookupTable(scale(values, ticks))
+    const previous = lookup
+    lookup = scale(values, ticks, field.range)
+    mapper.setLookupTable(lookup)
+    if (previous) previous.delete()
     draw()
   }
   if (deform) {
@@ -151,6 +212,13 @@ export async function show (view, url) {
     draw()
   })
   mesh.setAttribute('aria-pressed', 'false')
+  if (focus) {
+    const domain = control(actions, 'Full domain', () => {
+      zoomed = !zoomed
+      domain.textContent = zoomed ? 'Full domain' : 'Reattachment'
+      reset()
+    })
+  }
   control(actions, 'Reset view', reset)
   if (document.fullscreenEnabled) {
     const full = control(actions, 'Full screen', () => {
@@ -177,6 +245,14 @@ export async function show (view, url) {
     actions[event.key]()
     draw()
   }
+  if (series) {
+    const scalars = model.getPointData().getArrayByName(recipe.fields[0].name)
+    cleanup.push(timeline(view, series, (values) => {
+      scalars.setData(values)
+      model.modified()
+      if (lookup) draw()
+    }))
+  }
   window3d.resize()
   select.onchange()
   reset()
@@ -186,4 +262,5 @@ export async function show (view, url) {
     reset()
   })
   observer.observe(canvas)
+  cleanup.push(() => observer.disconnect())
 }

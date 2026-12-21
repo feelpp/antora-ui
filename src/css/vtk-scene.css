@@ -187,6 +187,116 @@
   }
 }
 
+.doc .simulation-view .sim-open {
+  margin: 0.6rem 1rem;
+  color: var(--sim-accent);
+  font-weight: 600;
+}
+
+.doc .sim-variant,
+.doc .sim-playback,
+.doc .sim-readings,
+.doc .sim-charts {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem 0.8rem;
+  flex-wrap: wrap;
+}
+
+.doc .sim-variant,
+.doc .sim-series {
+  border-top: 1px solid var(--sim-border);
+  padding: 0.75rem 1rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.doc .sim-variant label,
+.doc .sim-readings label {
+  margin: 0;
+  color: var(--sim-muted);
+  min-width: 0;
+}
+
+.doc .sim-variant a {
+  margin-left: auto;
+}
+
+.doc .simulation-view [hidden] {
+  display: none;
+}
+
+.doc .sim-playback input {
+  flex: 1 1 7rem;
+  min-width: 0;
+  height: 2rem;
+  margin: 0;
+}
+
+.doc .sim-playback output {
+  min-width: 9.5rem;
+  text-align: right;
+}
+
+.doc .sim-readings {
+  margin: 0.55rem 0;
+}
+
+.doc .sim-readings span::before {
+  content: "";
+  display: inline-block;
+  vertical-align: middle;
+  width: 1.15rem;
+  border-top: 2px solid #006878;
+  margin-right: 0.3rem;
+}
+
+.doc .sim-readings .sim-reference::before {
+  border-top: 2px dashed #b74916;
+}
+
+.doc .sim-charts {
+  font-size: 0.75rem;
+  color: var(--sim-muted);
+}
+
+.doc .sim-charts > div {
+  flex: 1 1 13rem;
+  min-width: 0;
+}
+
+.doc .sim-charts canvas {
+  display: block;
+  width: 100%;
+  height: 8rem;
+  cursor: crosshair;
+}
+
+.doc .sim-result:fullscreen {
+  overflow: auto;
+  background-color: white;
+}
+
+.doc .sim-result:fullscreen .sim-canvas {
+  height: 55vh;
+}
+
+@media (max-width: 36rem) {
+  .doc .simulation-view button,
+  .doc .simulation-view select,
+  .doc .sim-playback input {
+    min-height: 44px;
+  }
+
+  .doc .sim-series,
+  .doc .sim-variant {
+    padding: 0.6rem;
+  }
+
+  .doc .sim-playback output {
+    flex-basis: 100%;
+  }
+}
+
 @media print {
   .doc .simulation-view {
     display: none;
