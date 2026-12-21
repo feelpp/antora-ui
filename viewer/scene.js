@@ -1,6 +1,7 @@
 /* global ResizeObserver, fetch */
 import '@kitware/vtk.js/Rendering/OpenGL/Profiles/Geometry'
 import vtkActor from '@kitware/vtk.js/Rendering/Core/Actor'
+import vtkRenderer from '@kitware/vtk.js/Rendering/Core/Renderer'
 import vtkMapper from '@kitware/vtk.js/Rendering/Core/Mapper'
 import vtkColorTransferFunction from '@kitware/vtk.js/Rendering/Core/ColorTransferFunction'
 import vtkGenericRenderWindow from '@kitware/vtk.js/Rendering/Misc/GenericRenderWindow'
@@ -8,7 +9,7 @@ import vtkDataArray from '@kitware/vtk.js/Common/Core/DataArray'
 import vtkPolyData from '@kitware/vtk.js/Common/DataModel/PolyData'
 import { readScene } from './dataset.js'
 import { study } from './study.js'
-import { timeline } from './timeline.js'
+import { phaseTimeline, timeline } from './timeline.js'
 
 // Keep the legend and the rendered colors on the same piecewise RGB scale.
 const colors = ['#222462', '#245ebb', '#149eb2', '#4bc18a', '#b8d85d', '#ffdf58']
@@ -47,10 +48,19 @@ function frame (parent, recipe) {
     element(select, 'option', '', field.name + (field.unit ? ' (' + field.unit + ')' : ''))
   }
   if (recipe.fields.length === 1) select.disabled = true
-  const legend = element(controls, 'div', 'sim-legend')
-  legend.setAttribute('aria-live', 'polite')
-  element(legend, 'div', 'sim-ramp').style.background = 'linear-gradient(to right,' + colors.join(',') + ')'
-  const ticks = element(legend, 'div', 'sim-ticks')
+  const paired = recipe.paired
+  dropdown.hidden = !!paired
+  if (paired) {
+    canvas.classList.add('sim-pair')
+    controls.classList.add('sim-pair-scales')
+  }
+  const ticks = (paired ? recipe.fields : [null]).map((field) => {
+    const legend = element(controls, 'div', 'sim-legend')
+    if (field) element(legend, 'strong', '', field.name)
+    else legend.setAttribute('aria-live', 'polite')
+    element(legend, 'div', 'sim-ramp').style.background = 'linear-gradient(to right,' + colors.join(',') + ')'
+    return element(legend, 'div', 'sim-ticks')
+  })
   element(parent, 'div', 'sim-help', 'Drag to rotate · Scroll or pinch to zoom · Double-click to reset')
   return { canvas, select, ticks, controls, actions }
 }
@@ -93,17 +103,18 @@ export async function show (view, url) {
 
 export function showStudy (view, url) {
   let selectedField
-  return study(view, url, (target, { fields, points, cells, series, focus }) => {
+  return study(view, url, (target, { fields, points, cells, series, focus, sections }) => {
     const model = vtkPolyData.newInstance()
     model.getPoints().setData(points, 3)
     model.getPolys().setData(cells)
     for (const { name, values } of fields) {
       model.getPointData().addArray(vtkDataArray.newInstance({ name, values }))
     }
-    const title = series ? 'Velocity over time' : 'Steady flow'
+    const paired = Boolean(series && series.history)
+    const title = series ? series.title : 'Steady flow'
     const initialField = Math.max(0, fields.findIndex((field) => field.name === selectedField))
     const onField = (field) => { selectedField = field.name }
-    return render(target, { model, recipe: { fields, title }, series, focus, initialField, onField })
+    return render(target, { model, recipe: { fields, title, paired }, series, sections, focus, initialField, onField })
   })
 }
 
@@ -122,7 +133,64 @@ function render (view, data) {
   }
 }
 
-function mount (view, { model, recipe, deform, series, focus, initialField = 0, onField }, cleanup) {
+function pane (renderer, model, ticks, cleanup) {
+  const mapper = vtkMapper.newInstance()
+  mapper.setInputData(model)
+  mapper.setUseLookupTableScalarRange(true)
+  mapper.setColorModeToMapScalars()
+  const actor = vtkActor.newInstance()
+  let lookup
+  cleanup.push(() => {
+    renderer.removeActor(actor)
+    actor.delete()
+    mapper.delete()
+    if (lookup) lookup.delete()
+  })
+  actor.setMapper(mapper)
+  const material = actor.getProperty()
+  material.setEdgeColor(0.13, 0.19, 0.28)
+  material.setAmbient(0.82)
+  material.setDiffuse(0.18)
+  renderer.addActor(actor)
+  function paint (field, range) {
+    const cell = field.association === 'cell'
+    const values = (cell ? model.getCellData() : model.getPointData()).getArrayByName(field.name)
+    if (cell) mapper.setScalarModeToUseCellFieldData()
+    else mapper.setScalarModeToUsePointFieldData()
+    mapper.setColorByArrayName(field.name)
+    const previous = lookup
+    lookup = scale(values, ticks, range)
+    mapper.setLookupTable(lookup)
+    if (previous) previous.delete()
+  }
+  return { material, paint }
+}
+
+function sliceControls (parent, sections, update) {
+  const box = element(parent, 'div', 'sim-section')
+  box.innerHTML = `
+    <label>View <select><option>Cutaway</option><option>Section</option></select></label>
+    <input type="range" min="0" step="1" aria-label="Section height">
+    <output></output>`
+  const mode = box.querySelector('select')
+  const slider = box.querySelector('input')
+  slider.max = sections.levels.length - 1
+  slider.value = slider.max
+  const label = box.querySelector('output')
+  const change = () => {
+    const k = slider.valueAsNumber
+    const solid = mode.selectedIndex === 0
+    const z = sections.levels[k]
+    label.textContent = 'z = ' + z
+    slider.setAttribute('aria-valuetext', label.textContent)
+    update(sections.cells(k, solid), solid ? 0 : z, z)
+  }
+  mode.onchange = slider.oninput = change
+  label.textContent = 'z = 1'
+  slider.setAttribute('aria-valuetext', label.textContent)
+}
+
+function mount (view, { model, recipe, deform, series, focus, sections, initialField = 0, onField }, cleanup) {
   cleanup.push(() => model.delete())
   view.replaceChildren()
   const { canvas, select, ticks, controls, actions } = frame(view, recipe)
@@ -145,39 +213,36 @@ function mount (view, { model, recipe, deform, series, focus, initialField = 0, 
     renderer.delete()
     renderWindow.delete()
   })
-  const mapper = vtkMapper.newInstance()
-  mapper.setInputData(model)
-  mapper.setUseLookupTableScalarRange(true)
-  mapper.setColorModeToMapScalars()
-  const actor = vtkActor.newInstance()
-  let lookup
-  cleanup.push(() => {
-    renderer.removeActor(actor)
-    actor.delete()
-    mapper.delete()
-    if (lookup) lookup.delete()
-  })
-  actor.setMapper(mapper)
-  const material = actor.getProperty()
-  material.setEdgeColor(0.13, 0.19, 0.28)
-  material.setAmbient(0.82)
-  material.setDiffuse(0.18)
-  renderer.addActor(actor)
+  const secondary = recipe.paired ? vtkRenderer.newInstance() : null
+  if (secondary) {
+    secondary.setBackground(...renderer.getBackground())
+    secondary.setActiveCamera(renderer.getActiveCamera())
+    renderer.setViewport(0, 0, 0.5, 1)
+    secondary.setViewport(0.5, 0, 1, 1)
+    renderWindow.addRenderer(secondary)
+    cleanup.push(() => {
+      renderWindow.removeRenderer(secondary)
+      secondary.delete()
+    })
+  }
+  const panes = [renderer, secondary].filter(Boolean).map((r, i) => pane(r, model, ticks[i], cleanup))
   const camera = renderer.getActiveCamera()
   camera.setParallelProjection(true)
   let zoomed = Boolean(focus)
+  let depth
   const draw = () => {
     renderer.resetCameraClippingRange()
     window3d.getRenderWindow().render()
   }
   function reset () {
-    const [left, right, y0, y1, z0, z1] = model.getBounds()
+    const [left, right, y0, y1, bottom, top] = model.getBounds()
+    const [z0, z1] = depth || [bottom, top]
     const [x0, x1] = zoomed ? focus : [left, right]
     const x = (x0 + x1) / 2
     const y = (y0 + y1) / 2
     const z = (z0 + z1) / 2
     const radius = Math.hypot(x1 - x0, y1 - y0, z1 - z0)
-    const aspect = canvas.clientWidth / canvas.clientHeight || 1
+    const aspect = canvas.clientWidth / panes.length / canvas.clientHeight || 1
     camera.setFocalPoint(x, y, z)
     camera.setPosition(x, y, z + 2 * radius)
     camera.setViewUp(0, 1, 0)
@@ -190,16 +255,11 @@ function mount (view, { model, recipe, deform, series, focus, initialField = 0, 
   }
   select.onchange = () => {
     const field = recipe.fields[select.selectedIndex]
-    if (onField) onField(field)
-    const cell = field.association === 'cell'
-    const values = (cell ? model.getCellData() : model.getPointData()).getArrayByName(field.name)
-    if (cell) mapper.setScalarModeToUseCellFieldData()
-    else mapper.setScalarModeToUsePointFieldData()
-    mapper.setColorByArrayName(field.name)
-    const previous = lookup
-    lookup = scale(values, ticks, field.range)
-    mapper.setLookupTable(lookup)
-    if (previous) previous.delete()
+    if (onField && !recipe.paired) onField(field)
+    panes.forEach((pane, j) => {
+      const current = recipe.paired ? recipe.fields[j] : field
+      pane.paint(current, current.range)
+    })
     draw()
   }
   if (deform) {
@@ -207,8 +267,9 @@ function mount (view, { model, recipe, deform, series, focus, initialField = 0, 
     displacement(controls, recipe.warp, deform, draw)
   }
   const mesh = control(actions, 'Mesh', () => {
-    material.setEdgeVisibility(!material.getEdgeVisibility())
-    mesh.setAttribute('aria-pressed', String(material.getEdgeVisibility()))
+    const visible = !panes[0].material.getEdgeVisibility()
+    panes.forEach(({ material }) => material.setEdgeVisibility(visible))
+    mesh.setAttribute('aria-pressed', String(visible))
     draw()
   })
   mesh.setAttribute('aria-pressed', 'false')
@@ -245,16 +306,52 @@ function mount (view, { model, recipe, deform, series, focus, initialField = 0, 
     actions[event.key]()
     draw()
   }
-  if (series) {
-    const scalars = model.getPointData().getArrayByName(recipe.fields[0].name)
-    cleanup.push(timeline(view, series, (values) => {
-      scalars.setData(values)
-      model.modified()
-      if (lookup) draw()
-    }))
-  }
   window3d.resize()
   select.onchange()
+  if (sections) {
+    sliceControls(actions.parentElement, sections, (cells, bottom, top) => {
+      const wasSolid = !depth || depth[0] !== depth[1]
+      depth = [bottom, top]
+      model.getPolys().setData(cells)
+      model.modified()
+      if (wasSolid !== (bottom !== top)) reset()
+      else draw()
+    })
+  }
+  if (series) {
+    const arrays = recipe.fields.map((field) => model.getPointData().getArrayByName(field.name))
+    if (recipe.paired) {
+      let fit = false
+      const rescale = control(actions, 'Rescale each frame', () => {
+        fit = !fit
+        rescale.setAttribute('aria-pressed', String(fit))
+        if (fit) update(current)
+        else select.onchange()
+      })
+      rescale.setAttribute('aria-pressed', 'false')
+      let current
+      const update = (i) => {
+        current = i
+        arrays.forEach((array, j) => {
+          array.setData(series.frame(i, j))
+          const field = recipe.fields[j]
+          const [lo, hi] = array.getRange()
+          const limit = Math.max(Math.abs(lo), Math.abs(hi))
+          const range = j ? [-limit, limit] : [lo, hi]
+          if (fit) panes[j].paint(field, hi === lo ? field.range : range)
+        })
+        model.modified()
+        draw()
+      }
+      cleanup.push(phaseTimeline(view, series, update))
+    } else {
+      cleanup.push(timeline(view, series, (values) => {
+        arrays[0].setData(values)
+        model.modified()
+        draw()
+      }))
+    }
+  }
   reset()
   const observer = new ResizeObserver(() => {
     if (!canvas.clientWidth || !canvas.clientHeight) return

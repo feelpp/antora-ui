@@ -35,6 +35,35 @@ function asset (name, data) {
   return { href: name, size: data.length, sha256: createHash('sha256').update(data).digest('hex') }
 }
 
+// Two layers, six tetrahedra per layer and three nonuniform sample times.
+function phaseArchive (change = () => {}) {
+  const xy = [[0, 0], [1, 0], [1, 1], [0, 1]]
+  const xyz = [0, 0.5, 1].flatMap((z) => xy.flatMap(([x, y]) => [x, y, z]))
+  const slab = [0, 1, 2, 6, 0, 2, 3, 6, 0, 3, 7, 6, 0, 7, 4, 6, 0, 4, 5, 6, 0, 5, 1, 6]
+  const meta = {
+    dimension: 3,
+    nodes: 12,
+    cells: 12,
+    columns: ['time', 'mass', 'bulk', 'gradient', 'energy', 'min_c', 'max_c', 'min_mu', 'max_mu'],
+    history: [
+      [0, 0.5, 2, 0, 2, 0.5, 0.5, 0, 0],
+      [0.001, 0.5, 1, 0.5, 1.5, 0.25, 0.75, -1, 1],
+      [0.004, 0.5, 0.25, 0.75, 1, 0, 1, -2, 2],
+    ],
+  }
+  const fields = [0, 1, 2].flatMap((i) => [
+    ...Array.from({ length: 12 }, (_, v) => 0.5 + (xyz[3 * v + 2] - 0.5) * i / 2),
+    ...Array.from({ length: 12 }, (_, v) => (xyz[3 * v] * 2 - 1) * i),
+  ])
+  change(meta, xyz, fields)
+  return zipSync({
+    'meta.json': json(meta),
+    'xyz.f32': floats(...xyz),
+    'cells.u32': ids(...slab, ...slab.map((v) => v + 4)),
+    'fields.f32': floats(...fields),
+  })
+}
+
 const studyLink = 'link:/data/index.json[Study data,role=study-view]'
 
 async function setup (t, options = {}, source = studyLink + '\n\n' + studyLink) {
@@ -84,10 +113,11 @@ test('the guide mounts a viewer for each example outside the source listings', a
   const { page, loads } = await setup(t, {}, source)
   const links = page.locator('article a.study-view')
   const hrefs = await links.evaluateAll((items) => items.map((item) => item.getAttribute('href')))
-  assert.equal(hrefs.length, 2)
-  assert.equal(await page.getByRole('button', { name: 'Explore fields' }).count(), 2)
+  const examples = [['plate', 'plate-1', 1], ['step', 'step-1', 4], ['phase', 'phase-1', 3]]
+  assert.equal(hrefs.length, examples.length)
+  assert.equal(await page.getByRole('button', { name: 'Explore fields' }).count(), examples.length)
   assert.deepEqual(loads, [])
-  for (const [file, format, count] of [['plate', 'plate-1', 1], ['step', 'step-1', 4]]) {
+  for (const [file, format, count] of examples) {
     const path = `fields/${file}.json`
     assert.ok(hrefs.includes('attachment$' + path))
     const runs = Object.values(JSON.parse(readFileSync(resolve(root, 'attachments', path), 'utf8')))
@@ -146,6 +176,57 @@ test('study links share a lazy bundle and keep run, field and playback state ind
   assert.deepEqual(errors, [])
 })
 
+test('paired fields share saved times, section height and full-domain measurements', async (t) => {
+  const { page, first, toggle, select, files, runs, errors } = await setup(t)
+  files.phase = phaseArchive()
+  runs.phase = { scene: { ...asset('phase', files.phase), format: 'phase-1' } }
+  await toggle.click()
+  await select.selectOption('phase')
+  const time = first.getByLabel('Saved time')
+  const energy = first.locator('.sim-quantities strong').last()
+  await time.waitFor()
+  assert.equal(await first.locator('.sim-canvas canvas').count(), 1)
+  const captions = first.locator('.sim-legend strong')
+  assert.deepEqual(await captions.allTextContents(), ['Concentration c', 'Chemical potential μ'])
+  const ticks = first.locator('.sim-ticks span')
+  const scales = ['0', '0.5', '1', '-2', '0', '2']
+  assert.deepEqual(await ticks.allTextContents(), scales)
+  await first.getByRole('button', { name: 'Previous' }).click()
+  assert.equal(await time.getAttribute('aria-valuetext'), 't = 0.001')
+  assert.equal(await energy.innerText(), '1.5')
+  const geometry = first.getByRole('combobox', { name: 'View' })
+  await geometry.selectOption('Section')
+  const height = first.getByLabel('Section height')
+  const top = await first.locator('.sim-canvas').screenshot()
+  await height.press('ArrowLeft')
+  assert.equal(await height.getAttribute('aria-valuetext'), 'z = 0.5')
+  assert.ok(!top.equals(await first.locator('.sim-canvas').screenshot()))
+  assert.equal(await energy.innerText(), '1.5')
+  assert.deepEqual(await ticks.allTextContents(), scales)
+  const contrast = first.getByRole('button', { name: 'Rescale each frame' })
+  await contrast.click()
+  assert.deepEqual(await ticks.allTextContents(), ['0.25', '0.5', '0.75', '-1', '0', '1'])
+  await contrast.click()
+  await first.locator('.sim-charts canvas').first().click({ position: { x: 61, y: 30 } })
+  assert.equal(await energy.innerText(), '2')
+  await first.getByRole('button', { name: 'Last' }).click()
+  assert.equal(await energy.innerText(), '1')
+  await first.getByLabel('Playback rate in frames per second').selectOption('20')
+  await first.getByRole('button', { name: 'Play' }).click()
+  await first.getByRole('button', { name: 'Play' }).waitFor()
+  assert.equal(await time.inputValue(), '2')
+  assert.deepEqual(await ticks.allTextContents(), scales)
+  assert.ok(await first.evaluate((node) => node.scrollWidth <= node.clientWidth))
+  const download = page.waitForEvent('download')
+  await first.getByText('History (CSV)').click()
+  const csv = readFileSync(await (await download).path(), 'utf8')
+  assert.match(csv, /\n0\.001,0\.5,1,0\.5,1\.5,0\.25,0\.75,-1,1\n/)
+  await select.selectOption('steady')
+  await first.locator('.sim-field').waitFor()
+  assert.equal(await first.locator('.sim-section, .sim-quantities').count(), 0)
+  assert.deepEqual(errors, [])
+})
+
 test('incomplete, mismatched and malformed archives keep the download and allow recovery', async (t) => {
   const { first, toggle, select, files, runs, ticks, errors } = await setup(t)
   const bad = {
@@ -156,6 +237,17 @@ test('incomplete, mismatched and malformed archives keep the download and allow 
   }
   for (const [key, entries] of Object.entries(bad)) {
     files[key] = zipSync(entries)
+    runs[key] = { scene: asset(key, files[key]) }
+  }
+  for (const [key, change] of Object.entries({
+    columns: (meta) => { meta.columns.reverse() },
+    duplicateTime: (meta) => { meta.history[2][0] = 0.001 },
+    energy: (meta) => { meta.history[1][4] = 1 },
+    concentration: (meta, xyz, fields) => { fields[0] = 1 },
+    potential: (meta, xyz, fields) => { fields[13] = -1 },
+    incompleteLayer: (meta, xyz) => { xyz[3] = 0.5 },
+  })) {
+    files[key] = phaseArchive(change)
     runs[key] = { scene: asset(key, files[key]) }
   }
   for (const [key, change] of Object.entries({

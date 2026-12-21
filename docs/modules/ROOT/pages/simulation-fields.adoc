@@ -1,9 +1,10 @@
 = Explore simulation fields
 :cfd: https://docs.feelpp.org/toolboxes/latest/cfd
+:cfpdes: https://docs.feelpp.org/toolboxes/latest/cfpdes
 :plate: stokes_boundary_layer
 :step: laminar_isothermal_backward_facing_step
 
-Select *Explore fields* to load either example.
+Select *Explore fields* to load an example.
 The plots and measurements work without WebGL.
 
 == Flow above an oscillating plate
@@ -51,17 +52,46 @@ The reattachment distance changes from 8.044 to 8.035 step heights between the b
 The viewer interpolates the vertex values on triangles.
 Use the matched profiles to compare velocities at the experimental probe locations.
 
+== Cahn–Hilliard phase separation
+
+xref:attachment$fields/phase.json[Cahn–Hilliard data index (JSON),role=study-view]
+
+Why do the domains grow while the amount of material stays nearly constant?
+Compare concentration on the left with chemical potential on the right.
+The concentration distinguishes the phases. Gradients of the chemical potential drive diffusion.
+The two views share a camera and a time slider.
+
+The viewer opens at the last saved state.
+Press *Play* to start again or select a time on either plot.
+Use *Previous* and *Next* to inspect adjacent frames or change the playback rate from 2 to 20 frames per second.
+The labels always show the recorded dimensionless model time.
+Each color scale is fixed for the run. *Rescale each frame* reveals weak fluctuations but changes the scale between frames.
+
+Choose *3D · Phase separation*, switch from *Cutaway* to *Section* and move the height slider to z = 0.5.
+Compare the middle of the cube with the illustration below.
+The measurements still cover the whole cube. Its free energy decreases from 0.6250 to 0.4670, while the mass changes by less than 9 × 10^-10^ throughout the run.
+Use *History (CSV)* to compare total energy with the sum of the bulk and gradient contributions.
+
+image::{cfpdes}/_images/cahn-hilliard/spinodal-3d.png[Concentration on the middle horizontal plane of the cube at three saved times,width=700]
+
+{cfpdes}/cahn-hilliard/index.html[Cahn–Hilliard study] ·
+{cfpdes}/_attachments/phase/spinodal-2d/history.csv[Square (CSV)] ·
+{cfpdes}/_attachments/phase/spinodal-3d/history.csv[Cube (CSV)] ·
+{cfpdes}/_attachments/phase/phase-2d/history.csv[Sine wave (CSV)]
+
 == Add a view to a study
 
 Store the data indexes under `attachments/fields/` in your Antora module.
 Put each link in its own paragraph with the role `study-view`.
-These are the two links used above.
+These are the links used above.
 
 [source,asciidoc]
 ----
 xref:attachment$fields/plate.json[Oscillating plate data index (JSON),role=study-view]
 
 xref:attachment$fields/step.json[Backward-facing step data index (JSON),role=study-view]
+
+xref:attachment$fields/phase.json[Cahn–Hilliard data index (JSON),role=study-view]
 ----
 
 *Explore fields* loads the first run in the index.
@@ -92,7 +122,7 @@ Each ZIP can contain up to 32 entries, 32 MiB compressed and 64 MiB uncompressed
 
 == Supported field archives
 
-The two layouts below use little-endian 32-bit floating-point values and unsigned 32-bit indices.
+The layouts below use little-endian 32-bit floating-point values and unsigned 32-bit indices.
 The optional `scene.format` must match the layout.
 The viewer checks dimensions, finite values and vertex indices before rendering.
 
@@ -111,4 +141,12 @@ The index can supply `mean` in m/s and `xr` in step heights on each run.
 `points` stores coordinate triples and each triangle in `cells` starts with the count 3.
 `velocity`, `probes` and `finite` store successive frames in m/s, starting at time zero.
 Each probe must lie on a cut vertex and match the exported velocity there to within 10^-6^ m/s.
+
+|`phase-1`
+|`meta.json` declares `dimension`, `nodes`, `cells`, `columns` and `history`.
+Each row gives `time, mass, bulk, gradient, energy, min_c, max_c, min_mu, max_mu` in that order.
+Times start at zero and must increase.
+`xyz.f32` stores coordinate triples. Use three zero-based indices per triangle or four per tetrahedron in `cells.u32`.
+For each saved time, `fields.f32` holds the nodal concentration followed by the nodal chemical potential.
+The 3D reader expects a unit cube extruded in horizontal layers and uses the triangular faces at each available height.
 |===

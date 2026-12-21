@@ -1,21 +1,51 @@
 // SPDX-License-Identifier: MPL-2.0
-/* global ResizeObserver, Option, requestAnimationFrame, cancelAnimationFrame, performance */
+/* global ResizeObserver, Option, Blob */
+import { playback } from './playback.js'
+
+const number = new Intl.NumberFormat('en', { maximumSignificantDigits: 5 })
+const concise = (v) => Number(v.toPrecision(3)).toString()
+const colors = ['#006878', '#b74916', '#754c99']
+function chart (canvas, xMax, min, max, pad = 32) {
+  const w = canvas.clientWidth
+  const h = canvas.clientHeight
+  const ratio = window.devicePixelRatio || 1
+  canvas.width = Math.round(w * ratio)
+  canvas.height = Math.round(h * ratio)
+  const ctx = canvas.getContext('2d')
+  ctx.scale(ratio, ratio)
+  const x = (n) => pad + (w - pad - 12) * n / xMax
+  const y = (v) => 12 + (h - 34) * (max - v) / (max - min)
+  ctx.font = '12px system-ui'
+  ctx.fillStyle = '#354f65'
+  ctx.textAlign = 'right'
+  for (const value of min < 0 && max > 0 ? [min, 0, max] : [min, max]) {
+    ctx.fillText(pad === 32 ? number.format(value) : concise(value), pad - 3, y(value) + 4)
+    ctx.fillStyle = '#d7e1e9'
+    ctx.fillRect(x(0), y(value), w - pad - 12, 1)
+    ctx.fillStyle = '#354f65'
+  }
+  ctx.fillText(String(xMax), x(xMax), h - 4)
+  ctx.textAlign = 'left'
+  ctx.fillText('0', x(0), h - 4)
+  function line (n, coord, value, style = 0) {
+    ctx.beginPath()
+    for (let i = 0; i < n; ++i) ctx.lineTo(x(coord(i)), y(value(i)))
+    ctx.strokeStyle = colors[style]
+    ctx.lineWidth = 1.6
+    ctx.setLineDash([[], [4, 4], [2, 3]][style])
+    ctx.stroke()
+  }
+  return { x, y, ctx, line }
+}
 
 // Use one saved frame index for the mesh, the probe readout and both plots.
 export function timeline (parent, series, drawFrame) {
-  const { dt, frames, probes, measured, reference, cut, points, range, unit } = series
+  const { time, frames, probes, measured, reference, cut, points, range, unit } = series
   const last = frames - 1
-  const time = (i) => Number((i * dt).toPrecision(12))
   const end = time(last)
-  const number = new Intl.NumberFormat('en', { maximumSignificantDigits: 5 })
   const box = document.createElement('div')
   box.className = 'sim-series'
   box.innerHTML = `
-    <div class="sim-playback">
-      <button type="button">Play</button>
-      <input type="range" min="0" step="1" aria-label="Saved time">
-      <output></output>
-    </div>
     <div class="sim-readings">
       <label>Probe height <select></select></label>
       <span class="sim-measured"></span>
@@ -27,56 +57,17 @@ export function timeline (parent, series, drawFrame) {
     </div>`
   parent.append(box)
   const [profile, history] = box.querySelectorAll('canvas')
-  const slider = box.querySelector('input')
-  slider.max = last
   const select = box.querySelector('select')
   for (const height of probes) select.add(new Option(height + ' m'))
-  const play = box.querySelector('button')
-  const output = box.querySelector('output')
   const sample = box.querySelector('.sim-measured')
   const exact = box.querySelector('.sim-reference')
   let frame = 0
-  let animation
   const ys = cut.map((i) => points[3 * i + 1])
   const cutLabel = 'Vertical cut at x = ' + number.format(points[3 * cut[0]]) + ' m'
   profile.previousSibling.textContent = cutLabel
-  const colors = ['#006878', '#b74916']
   // During playback only the position on the history changes.
   const traces = document.createElement('canvas')
   let plottedProbe
-
-  function chart (canvas, xMax, min, max) {
-    const w = canvas.clientWidth
-    const h = canvas.clientHeight
-    const ratio = window.devicePixelRatio || 1
-    canvas.width = Math.round(w * ratio)
-    canvas.height = Math.round(h * ratio)
-    const ctx = canvas.getContext('2d')
-    ctx.scale(ratio, ratio)
-    const x = (n) => 32 + (w - 44) * n / xMax
-    const y = (v) => 12 + (h - 34) * (max - v) / (max - min)
-    ctx.font = '12px system-ui'
-    ctx.fillStyle = '#354f65'
-    ctx.textAlign = 'right'
-    for (const value of [min, 0, max]) {
-      ctx.fillText(number.format(value), 29, y(value) + 4)
-      ctx.fillStyle = '#d7e1e9'
-      ctx.fillRect(x(0), y(value), w - 44, 1)
-      ctx.fillStyle = '#354f65'
-    }
-    ctx.fillText(String(xMax), x(xMax), h - 4)
-    ctx.textAlign = 'left'
-    ctx.fillText('0', x(0), h - 4)
-    function line (n, coord, value, style = 0) {
-      ctx.beginPath()
-      for (let i = 0; i < n; ++i) ctx.lineTo(x(coord(i)), y(value(i)))
-      ctx.strokeStyle = colors[style]
-      ctx.lineWidth = 1.6
-      ctx.setLineDash(style ? [4, 4] : [])
-      ctx.stroke()
-    }
-    return { x, y, ctx, line }
-  }
 
   function plots (values, probe) {
     if (!profile.clientWidth || !history.clientWidth) return
@@ -86,8 +77,8 @@ export function timeline (parent, series, drawFrame) {
     const at = (i) => i * probes.length + probe
     const h = chart(history, end, ...range)
     if (plottedProbe !== probe || traces.width !== history.width || traces.height !== history.height) {
-      h.line(frames, (j) => j * dt, (j) => measured[at(j)])
-      h.line(frames, (j) => j * dt, (j) => reference[at(j)], 1)
+      h.line(frames, time, (j) => measured[at(j)])
+      h.line(frames, time, (j) => reference[at(j)], 1)
       traces.width = history.width
       traces.height = history.height
       traces.getContext('2d').drawImage(history, 0, 0)
@@ -104,15 +95,11 @@ export function timeline (parent, series, drawFrame) {
     }
   }
 
-  function show (i) {
-    frame = Math.max(0, Math.min(last, i))
+  function update (i, label) {
+    frame = i
     const values = series.frame(frame)
     const probe = select.selectedIndex
     const k = frame * probes.length + probe
-    const label = time(frame) + ' s'
-    slider.value = frame
-    slider.setAttribute('aria-valuetext', label)
-    output.textContent = label + ' · ' + (frame + 1) + ' / ' + frames
     sample.textContent = 'Computed ' + number.format(measured[k]) + ' ' + unit
     exact.textContent = 'Reference ' + number.format(reference[k]) + ' ' + unit
     profile.setAttribute('aria-label', cutLabel + ' at ' + label + ', ' + sample.textContent)
@@ -121,46 +108,98 @@ export function timeline (parent, series, drawFrame) {
     plots(values, probe)
     drawFrame(values)
   }
-  function stop () {
-    cancelAnimationFrame(animation)
-    animation = null
-    play.textContent = 'Play'
-  }
-  play.onclick = () => {
-    if (animation != null) return stop()
-    if (frame === last) show(0)
-    const start = performance.now()
-    const first = frame
-    play.textContent = 'Pause'
-    function tick (now) {
-      const next = first + Math.floor(Math.max(0, now - start) / (dt * 1000))
-      if (next !== frame) show(next)
-      if (frame === last) stop()
-      else animation = requestAnimationFrame(tick)
-    }
-    animation = requestAnimationFrame(tick)
-  }
-  slider.oninput = () => {
-    stop()
-    show(slider.valueAsNumber)
-  }
-  select.onchange = () => show(frame)
+  const clock = playback(box, series, update)
+  select.onchange = () => clock.seek(frame)
   history.onclick = (event) => {
-    stop()
-    show(Math.round((event.offsetX - 32) / (history.clientWidth - 44) * last))
+    clock.seek(Math.round((event.offsetX - 32) / (history.clientWidth - 44) * last))
   }
   profile.onclick = (event) => {
     const y = (event.offsetX - 32) * ys[ys.length - 1] / (profile.clientWidth - 44)
     select.selectedIndex = probes.reduce((a, v, i) => Math.abs(v - y) < Math.abs(probes[a] - y) ? i : a, 0)
-    show(frame)
+    clock.seek(frame)
   }
   const observer = new ResizeObserver(() => plots(series.frame(frame), select.selectedIndex))
   observer.observe(profile)
   observer.observe(history)
-  // Start at a saved nonzero phase rather than displaying a uniform field at rest.
-  show(Math.max(1, Math.round(0.25 / dt)))
   return () => {
-    stop()
+    clock.dispose()
     observer.disconnect()
+  }
+}
+
+export function phaseTimeline (parent, series, drawFrame) {
+  const { history, time, columns } = series
+  const box = document.createElement('div')
+  box.className = 'sim-series'
+  box.innerHTML = `
+    <div class="sim-quantities">
+      <div>Mass <strong></strong></div>
+      <div>Change in mass <strong></strong></div>
+      <div>Free energy <strong></strong></div>
+      <a download="history.csv">History (CSV)</a>
+    </div>
+    <div class="sim-charts">
+      <div>Mass change from t = 0<canvas role="img"></canvas></div>
+      <div>Free energy<canvas role="img"></canvas></div>
+    </div>
+    <div class="sim-readings"><span>Total</span><span class="sim-reference"></span>
+      <span class="sim-gradient"></span></div>
+    <div class="sim-help">Select a model time on either plot. Measurements cover the full domain.</div>`
+  parent.append(box)
+  const [mass, change, energy] = box.querySelectorAll('strong')
+  const [drift, total] = box.querySelectorAll('canvas')
+  const bulk = box.querySelector('.sim-reference')
+  const gradient = box.querySelector('.sim-gradient')
+  const end = time(history.length - 1)
+  const delta = (i) => history[i][1] - history[0][1]
+  const extent = history.reduce((max, row, i) => Math.max(max, Math.abs(delta(i))), 0)
+  const peak = history.reduce((max, row) => Math.max(max, row[2], row[3], row[4]), 0)
+  const pad = 61
+  let index
+  function plot (canvas, min, max, curves) {
+    if (canvas.clientWidth <= pad + 12) return
+    const graph = chart(canvas, end, min, max, pad)
+    curves.forEach((value, j) => graph.line(history.length, time, value, j))
+    const x = graph.x(time(index))
+    graph.ctx.fillRect(x, 8, 1, canvas.clientHeight - 25)
+    graph.ctx.fillStyle = colors[0]
+    graph.ctx.beginPath()
+    graph.ctx.arc(x, graph.y(curves[0](index)), 4, 0, 2 * Math.PI)
+    graph.ctx.fill()
+  }
+  function refresh () {
+    const limit = extent || 1
+    plot(drift, -limit, limit, [delta])
+    plot(total, 0, peak || 1, [4, 2, 3].map((j) => (i) => history[i][j]))
+  }
+  const clock = playback(box, series, (i, label) => {
+    index = i
+    const row = history[i]
+    mass.textContent = String(Number(row[1].toPrecision(10)))
+    change.textContent = delta(i).toExponential(3)
+    energy.textContent = number.format(row[4])
+    bulk.textContent = 'Bulk ' + number.format(row[2])
+    gradient.textContent = 'Gradient ' + number.format(row[3])
+    drift.setAttribute('aria-label', 'Mass change at ' + label + ' is ' + change.textContent)
+    total.setAttribute('aria-label', 'Free energy at ' + label + ' is ' + energy.textContent)
+    refresh()
+    drawFrame(i)
+  })
+  const observer = new ResizeObserver(refresh)
+  for (const canvas of [drift, total]) {
+    observer.observe(canvas)
+    canvas.onclick = (event) => {
+      const t = (event.offsetX - pad) * end / (canvas.clientWidth - pad - 12)
+      const distance = (i) => Math.abs(time(i) - t)
+      clock.seek(history.reduce((best, row, i) => distance(i) < distance(best) ? i : best, 0))
+    }
+  }
+  const csv = [columns, ...history].map((row) => row.join(',')).join('\n') + '\n'
+  const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }))
+  box.querySelector('a').href = url
+  return () => {
+    URL.revokeObjectURL(url)
+    observer.disconnect()
+    clock.dispose()
   }
 }

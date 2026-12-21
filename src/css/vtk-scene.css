@@ -254,6 +254,85 @@
   border-top: 2px dashed #b74916;
 }
 
+.doc .sim-readings .sim-gradient::before {
+  border-top: 2px dotted #754c99;
+}
+
+.doc .sim-canvas.sim-pair {
+  height: auto;
+  /* stylelint-disable-next-line property-no-unknown */
+  aspect-ratio: 2;
+  max-height: 28rem;
+}
+
+.doc .sim-pair-scales {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: end;
+}
+
+.doc .sim-pair-scales .sim-ramp {
+  margin-top: 0.3rem;
+}
+
+.doc .sim-pair-scales .sim-ticks {
+  gap: 0.1rem;
+  font-size: clamp(0.62rem, 1.65vw, 0.76rem);
+}
+
+.doc .sim-section,
+.doc .sim-quantities {
+  display: flex;
+  gap: 0.5rem 1rem;
+  align-items: center;
+  flex-wrap: wrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.doc .sim-section {
+  width: 100%;
+}
+
+.doc .sim-section input {
+  flex: 1 1 6rem;
+  height: 2rem;
+  min-width: 0;
+  margin: 0;
+}
+
+.doc .sim-section output {
+  min-width: 5rem;
+}
+
+.doc .sim-steps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+  margin-top: 0.35rem;
+}
+
+.doc .sim-steps button {
+  flex: auto;
+}
+
+.doc .sim-steps button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.doc .sim-quantities {
+  margin: 0.65rem 0 1rem;
+  justify-content: space-between;
+  font-size: 0.76rem;
+  color: var(--sim-muted);
+}
+
+.doc .sim-quantities strong {
+  display: block;
+  color: var(--sim-ink);
+  font-size: 0.87rem;
+}
+
 .doc .sim-charts {
   font-size: 0.75rem;
   color: var(--sim-muted);
@@ -288,12 +367,18 @@
   }
 
   .doc .sim-series,
-  .doc .sim-variant {
+  .doc .sim-variant,
+  .doc .sim-pair-scales {
     padding: 0.6rem;
   }
 
   .doc .sim-playback output {
     flex-basis: 100%;
+  }
+
+  .doc .sim-steps button {
+    padding: 0.2rem;
+    font-size: 0.72rem;
   }
 }
 
