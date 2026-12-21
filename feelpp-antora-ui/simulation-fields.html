@@ -803,6 +803,75 @@ The 3D reader expects a unit cube extruded in horizontal layers and uses the tri
 </table>
 </div>
 </div>
+<div class="sect1">
+<h2 id="_compare_saved_runs"><a class="anchor" href="#_compare_saved_runs"></a>7. Compare saved runs</h2>
+<div class="sectionbody">
+<div class="paragraph">
+<p>Keep the same study link. In the index, give compatible runs the same nonempty <code>group</code> and <code>scene.format</code>.
+Use a group for the same observable, units and coordinate system.
+Set <code>compare</code> to the key of a second run to open both together.
+Set <code>compareAll</code> to <code>true</code> to offer all three or four group members together.
+Readers can switch back to one run to see its complete history.</p>
+</div>
+<div class="paragraph">
+<p>The shared slider uses the intersection of saved physical times.
+For example, runs saved at 0, 0.1, 0.2 and at 0, 0.2, 0.4 offer only 0 and 0.2 together.
+The same rule applies to horizontal cuts on layered meshes.
+Set <code>states</code> to check the frame count, <code>timeUnit</code> for the label and <code>initial</code> for a zero-based opening frame.
+The default is the last available frame.</p>
+</div>
+<table class="tableblock frame-all grid-all stretch">
+<colgroup>
+<col style="width: 25%;">
+<col style="width: 75%;">
+</colgroup>
+<thead>
+<tr>
+<th class="tableblock halign-left valign-top">Scene format</th>
+<th class="tableblock halign-left valign-top">Data and controls</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>tracer-1</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Set <code>dim</code> to 2 or 3. Each frame has one scalar per node and a row of mass, retention, norm, flux and extrema.
+In 3D the slider selects horizontal sections, while the history still describes the whole volume.</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>paired-p1-1</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Give each of the two <code>components</code> a <code>name</code> and a two-number <code>range</code>.
+The viewer shows both nodal fields and their spatial means at the same time.</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>gaussian-dg-1</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Set <code>gaussian</code> to the positive coefficient in <code>exp(-gaussian * distance²)</code>.
+Triangle corners retain independent traces. The reader reconstructs the exact field at the recorded centre and shows the signed error.
+The integral error comes from the quadrature history.</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>section-flow-1</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Match <code>selector</code>, <code>Re</code>, <code>dim</code> and <code>cells</code> to the flow recording.
+Use <code>profiles</code> for the checked CSV files with computed centreline velocities and reference points.
+Volume data on a cube can supply a speed isosurface in addition to the planar fields.</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>multi-plane-1</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Set <code>Re</code> to match the run. Select one or all pressure planes, or inspect the outer surface.
+Pressure is in Pa. The volume stores speed relative to the mean inlet speed.</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>surface-1</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Use a VTK.js surface archive with one point scalar. Group runs from the same mesh to compare their values on a common colour range.</p></td>
+</tr>
+</tbody>
+</table>
+<div class="paragraph">
+<p>For flow recordings, <code>"overlays": {"lines": true, "surface": 0.2}</code> shows the saved streamlines and starts the speed isosurface at 20% of the recorded maximum.
+Omit <code>surface</code> when the recording has no volume. The level control uses the field units.
+The viewer checks each profile&#8217;s size and SHA-256 digest just as it checks field downloads.</p>
+</div>
+</div>
+</div>
 <nav class="pagination">
   <span class="prev"><a href="copy-to-clipboard.html">Copy to Clipboard</a></span>
   <span class="next"><a href="pseudocode.html">Pseudocode</a></span>
