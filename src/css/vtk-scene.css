@@ -136,7 +136,17 @@
 }
 
 .doc .sim-warp {
-  flex: 1 1 8rem;
+  flex: 1 1 14rem;
+}
+
+.doc .sim-warp label {
+  display: block;
+}
+
+.doc .sim-warp button {
+  padding: 0.35rem 0.45rem;
+  margin: 0 0.2rem 0.2rem 0;
+  font-size: 0.72rem;
 }
 
 .doc .sim-warp span {

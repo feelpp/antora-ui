@@ -114,6 +114,66 @@ async function setup (t, options = {}, source = studyLink + '\n\n' + studyLink, 
   return { page, first, toggle, select, ticks, files, runs, loads, errors }
 }
 
+test('surface histories leave the field time, deformation and cell extrema unchanged', async (t) => {
+  const { page, first, toggle, files, runs, ticks, errors } = await setup(t, {}, studyLink, {})
+  files.surface = require('./surface-fixture')()
+  files.history = strToU8('time,peak,mean\n0,0,0\n3,7,3\n9.975,2,1')
+  runs.solid = {
+    title: 'Moving body',
+    scene: { ...asset('surface', files.surface), format: 'surface-1' },
+    components: [{ name: 'Norm', unit: 'mm', component: 'norm', scale: 1000 }],
+    samples: {
+      ...asset('history', files.history), axis: 'time',
+      curves: [{ column: 'peak', label: 'Peak (mm)' }, { column: 'mean', label: 'Mean (mm)' }],
+    },
+  }
+  await toggle.click()
+  await first.getByLabel('Measurement time').waitFor()
+  await first.getByLabel('Field', { exact: true }).selectOption({ label: 'Stress (MPa)' })
+  assert.deepEqual(await ticks.allTextContents(), ['-10', '10', '30'])
+  const canvas = first.locator('.sim-canvas')
+  const before = await canvas.screenshot()
+  await first.getByRole('button', { name: 'Previous' }).click()
+  assert.match(await first.locator('.sim-values').innerText(), /Peak \(mm\) 7/)
+  assert.equal(await first.locator('.sim-time').innerText(), 't = 9.975 s')
+  assert.ok(before.equals(await canvas.screenshot()))
+  await first.getByRole('button', { name: 'True scale' }).click()
+  assert.equal(await first.getByLabel('Deformation multiplier').inputValue(), '1')
+  assert.ok(!before.equals(await canvas.screenshot()))
+  assert.deepEqual(await ticks.allTextContents(), ['-10', '10', '30'])
+  await first.getByLabel('Field', { exact: true }).selectOption({ label: 'Norm (mm)' })
+  assert.deepEqual(await ticks.allTextContents(), ['0', '10', '20'])
+  await first.getByRole('button', { name: 'Original' }).click()
+  assert.equal(await first.locator('.sim-warp span').innerText(), '0×')
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+  assert.deepEqual(errors, [])
+})
+
+test('surface profiles use declared columns and reject mismatched histories', async (t) => {
+  const { first, toggle, select, files, runs, errors } = await setup(t, {}, studyLink, {})
+  files.surface = require('./surface-fixture')()
+  files.cut = strToU8('position,p,v\n0,0,0\n0.5,2,3\n1,4,5')
+  const scene = { ...asset('surface', files.surface), format: 'surface-1' }
+  const samples = {
+    ...asset('cut', files.cut), axis: 'position',
+    curves: [{ column: 'p', label: 'Potential (V)', coordinate: 'Angle', reference: 'v' }],
+  }
+  runs.cut = { scene, samples, steady: true }
+  runs.bad = { scene, samples: { ...samples, curves: [{ column: 'absent', label: 'Unknown' }] } }
+  files.wrong = strToU8('time,p,v\n0,0,0\n9,2,3')
+  runs.wrong = { scene, samples: { ...samples, ...asset('wrong', files.wrong), axis: 'time' } }
+  await toggle.click()
+  await first.locator('.sim-values').waitFor()
+  assert.match(await first.locator('.sim-values').innerText(), /Potential \(V\) = 2\n┅ Exact 3/)
+  assert.equal(await first.locator('.sim-time').count(), 0)
+  for (const key of ['bad', 'wrong']) {
+    await select.selectOption(key)
+    await first.getByText(/Cannot display/).waitFor()
+    assert.equal(await first.locator('canvas').count(), 0)
+  }
+  assert.deepEqual(errors, [])
+})
+
 test('comparison seeks to common physical times and preserves the time when changing runs', async (t) => {
   const { first, toggle, files, runs, errors } = await setup(t, {}, studyLink, {})
   function tracer (name, times) {

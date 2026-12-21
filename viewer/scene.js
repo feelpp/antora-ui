@@ -7,7 +7,7 @@ import vtkColorTransferFunction from '@kitware/vtk.js/Rendering/Core/ColorTransf
 import vtkGenericRenderWindow from '@kitware/vtk.js/Rendering/Misc/GenericRenderWindow'
 import vtkDataArray from '@kitware/vtk.js/Common/Core/DataArray'
 import vtkPolyData from '@kitware/vtk.js/Common/DataModel/PolyData'
-import { readScene } from './dataset.js'
+import { readScene, surfaceModel } from './dataset.js'
 import { regionRange, scaleControls } from './color-scale.js'
 import { study } from './study.js'
 import { measurements } from './measurements.js'
@@ -83,7 +83,8 @@ function palette () {
 }
 
 function displacement (controls, warp, deform, draw) {
-  const label = element(controls, 'label', 'sim-warp', 'Deformation')
+  const group = element(controls, 'div', 'sim-warp')
+  const label = element(group, 'label', '', 'Deformation')
   const value = element(label, 'span', '', warp.factor + '×')
   const slider = element(label, 'input')
   slider.type = 'range'
@@ -95,6 +96,13 @@ function displacement (controls, warp, deform, draw) {
     deform(slider.valueAsNumber)
     value.textContent = slider.value + '×'
     draw()
+  }
+  for (const [name, factor] of [['Original', 0], ['True scale', 1], ['Preset', warp.factor]]) {
+    if (name === 'Preset' && factor === 1) continue
+    control(group, name, () => {
+      slider.value = factor
+      slider.oninput()
+    })
   }
 }
 
@@ -127,20 +135,21 @@ export function showStudy (view, url) {
     try {
       for (const data of runs) {
         const panel = grid ? element(grid, 'div', 'sim-member') : target
-        const { fields, points, cells, series } = data
-        const model = vtkPolyData.newInstance()
-        model.getPoints().setData(points, 3)
-        model.getPolys().setData(cells)
-        for (const { name, values } of fields) {
-          model.getPointData().addArray(vtkDataArray.newInstance({ name, values }))
-        }
+        const { fields, series, time, warp } = data
         const paired = data.paired || Boolean(series && series.history)
         const title = data.title || series?.title || 'Steady flow'
         const selected = fields.findIndex((f) => f.name === selectedField)
         const initialField = selected < 0 ? Math.max(0, fields.findIndex((f) => f.id === data.view.field)) : selected
         const onField = (field) => { selectedField = field.name }
         cleanup.push(render(panel, {
-          ...data, model, recipe: { fields, title, paired }, initialField, onField, preferences, updates, target,
+          ...data,
+          ...surfaceModel(data),
+          recipe: { fields, title, paired, time, warp },
+          initialField,
+          onField,
+          preferences,
+          updates,
+          target,
         }))
       }
       if (first.track || first.profiles) measurements(target, runs, updates, cleanup, cursor)
@@ -353,7 +362,7 @@ function mount (view, data, cleanup) {
   }
   const panes = [renderer, secondary].filter(Boolean).map((r, i) => {
     const options = {
-      series: series || data.track?.rows.length > 1,
+      series: series || (data.track?.frame && data.track.rows.length > 1),
       focus,
       pairedField: recipe.paired && recipe.fields[i],
       centered: i === 1 && Boolean(series),
@@ -521,7 +530,7 @@ function mount (view, data, cleanup) {
       else draw()
     }, data.view.isosurface, layers, recipe.fields)
   }
-  if (data.track) {
+  if (data.track?.frame) {
     const overlay = recordedLayers(controls, data, panes[0], cleanup, draw)
     const arrays = recipe.fields.map((field) => model.getPointData().getArrayByName(field.name))
     data.updates.push((i) => {
