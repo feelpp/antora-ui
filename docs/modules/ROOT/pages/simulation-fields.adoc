@@ -329,9 +329,64 @@ Volume data on a cube can supply a speed isosurface in addition to the planar fi
 Pressure is in Pa. The volume stores speed relative to the mean inlet speed.
 
 |`surface-1`
-|Use a VTK.js surface archive with one point scalar. Group runs from the same mesh to compare their values on a common colour range.
+|Use a VTK.js surface with one or more point or cell scalars. A single scalar can share a colour range with another run of the same quantity.
 |===
 
 For flow recordings, `"overlays": {"lines": true, "surface": 0.2}` shows the saved streamlines and starts the speed isosurface at 20% of the recorded maximum.
 Omit `surface` when the recording has no volume. The level control uses the field units.
 The viewer checks each profile's size and SHA-256 digest just as it checks field downloads.
+
+== Show a surface beside independent measurements
+
+Choose `surface-1` for one triangulated surface with an embedded `feelpp` recipe.
+Each field keeps its name, unit and association. An element stress colours the whole triangle.
+The legend shows the range on that surface. A volume maximum may lie inside the material.
+Set `steady` to `true` on a run when the recorded step is a load increment.
+
+If the recipe has a `warp` vector, *Original* sets the multiplier to zero and *True scale* to one.
+*Preset* restores the magnification specified in the archive.
+Changing it leaves the measured values unchanged.
+To derive a displacement magnitude in mm from a vector in metres, add this property to the run.
+Use component `0`, `1` or `2` for a signed projection along x, y or z.
+
+[source,json]
+----
+{
+  "components": [
+    {"name":"Displacement magnitude","unit":"mm","component":"norm","scale":1000}
+  ]
+}
+----
+
+A temperature probe can have hundreds of samples even when the solver exported only the final field.
+For a single run, add a `samples` object alongside `scene`. Use the actual byte count and SHA-256 of your unquoted numeric CSV.
+The first column must be `time` in seconds, starting at zero and increasing strictly to the saved field time.
+The slider moves the measurement cursor. The field keeps its own time and geometry.
+
+[source,json]
+----
+{
+  "samples": {
+    "href": "measurements.csv",
+    "size": 33,
+    "sha256": "8681084f6d43db67876de220f552e552821f13872fcafd0644389fef57c004e5",
+    "axis": "time",
+    "curves": [{"column":"probe_K","label":"Probe temperature (K)"}]
+  }
+}
+----
+
+The digest above covers this example with LF line endings, including the final newline, for a field saved at one second.
+
+[source,csv]
+----
+time,probe_K
+0,293
+0.5,294
+1,295
+----
+
+For cuts, use `position` for both the axis and the first column. It must increase from 0 to 1.
+Give each curve a `coordinate` label such as `x/L`. Supply a `reference` column in the same units to overlay the exact solution.
+Use one to sixteen curves and a file of at most 512 KiB. Keep a direct link to the CSV on the page.
+Use `profiles` for comparisons between runs. Independent `samples` apply to a single surface without a comparison group.

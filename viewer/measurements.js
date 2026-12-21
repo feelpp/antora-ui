@@ -50,6 +50,7 @@ export function measurements (parent, runs, updates, cleanup, cursor) {
       })
     })
     markers = profile ? profile[k].markers : []
+    if (profile && profile[k].exact) curves.push(profile[k].exact)
     const ref = !profile && tracks[0].metrics[k][2]
     if (ref) curves.push(indices.map(([i]) => [tracks[0].rows[i][0], tracks[0].rows[i][ref]]))
     xmin = curves[0][0][0]
@@ -76,12 +77,15 @@ export function measurements (parent, runs, updates, cleanup, cursor) {
     for (const [j, run] of runs.entries()) {
       const row = !profile && run.track.rows[indices[frame][j]]
       const metrics = profile
-        ? (k ? 'v = ' : 'u = ') + pretty(sample(curves[j], position))
+        ? (profile[k].axis ? profile[k].name + ' = ' : k ? 'v = ' : 'u = ') + pretty(sample(curves[j], position))
         : run.track.metrics.filter(([col], n) => n === k || run.track.metrics.length <= 2 || n === 0)
           .map(([c, label]) => label + ' ' + pretty(row[c])).join(' · ')
       notes.push(strokes[j] + ' ' + run.title + ' · ' + metrics)
     }
-    if (curves.length > runs.length) notes.push('┅ Exact ' + pretty(curves.at(-1)[frame][1]))
+    if (curves.length > runs.length) {
+      const exact = curves.at(-1)
+      notes.push('┅ Exact ' + pretty(profile ? sample(exact, position) : exact[frame][1]))
+    }
     for (const [j, group] of markers.entries()) {
       const error = Math.max(...group.points.map((r) => Math.abs(r[3])))
       notes.push((j ? '▲ ' : '● ') + group.name + ' · max |Δ| ' + pretty(error))
@@ -109,13 +113,18 @@ export function measurements (parent, runs, updates, cleanup, cursor) {
     ctx.fillStyle = '#584157'
     ctx.fillRect(x(position) - 1, 8, 2, canvas.clientHeight - 27)
     ctx.textAlign = 'center'
-    ctx.fillText(profile ? (k ? 'x' : 'y') : 't' + (tracks[0].unit ? ' (' + tracks[0].unit + ')' : ''),
+    ctx.fillText(profile ? (profile[k].axis || (k ? 'x' : 'y')) : 't' + (tracks[0].unit ? ' (' + tracks[0].unit + ')' : ''),
       x(xmax / 2), canvas.clientHeight - 4)
   }
   select.onchange = selectMetric
   slider.oninput = draw
   selectMetric()
   if (timed) {
+    if (tracks[0].snapshot) {
+      const note = document.createElement('p')
+      note.textContent = 'Only the measurements change. Field fixed at t = ' + runs[0].time + ' s.'
+      parent.insertBefore(note, box)
+    }
     const same = indices.findIndex(([i]) => tracks[0].rows[i][0] === cursor.time)
     const initial = same >= 0 ? same : indices.findIndex(([i]) => i >= tracks[0].initial)
     player = playback(box, {
@@ -123,6 +132,7 @@ export function measurements (parent, runs, updates, cleanup, cursor) {
       history: true,
       interval: 0.1,
       initial: initial < 0 ? indices.length - 1 : initial,
+      snapshot: tracks[0].snapshot,
       time: (i) => curves[0][i][0],
       unit: tracks[0].unit,
     }, (i) => {

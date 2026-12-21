@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 /* global fetch, crypto, AbortController, Option */
-import { profiles } from './comparison.js'
-import { readScene } from './dataset.js'
+import { profiles, samples } from './comparison.js'
+import { readSurface } from './dataset.js'
 import { maxBytes, readFields } from './fields.js'
 
 async function read (url, limit, signal) {
@@ -62,20 +62,12 @@ async function download (url, run, signal) {
   const bytes = await verified(href, run.scene, signal)
   let data
   if (run.scene.format === 'surface-1') {
-    const { model, recipe } = readScene(bytes)
-    try {
-      const field = recipe.fields[0]
-      if (recipe.fields.length !== 1 || field.association !== 'point') throw new Error('Expected one nodal scalar')
-      const values = model.getPointData().getArrayByName(field.name).getData()
-      data = {
-        points: model.getPoints().getData(),
-        cells: model.getPolys().getData(),
-        title: run.title,
-        view: {},
-        fields: [{ id: 'scalar', name: field.name, values }],
-      }
-    } finally {
-      model.delete()
+    data = readSurface(bytes, run)
+    if (run.samples) {
+      const path = resource(run.samples, url)
+      if (!path || run.profiles || run.group) throw new Error('Expected an independent table')
+      const table = new TextDecoder().decode(await verified(path, run.samples, signal, 512 * 1024))
+      Object.assign(data, samples(table, run.samples, data.time))
     }
   } else data = readFields(bytes, run)
   if (run.profiles) {

@@ -15,6 +15,7 @@ export function playback (parent, series, draw) {
   parent.prepend(controls)
   const play = controls.querySelector('button')
   const slider = controls.querySelector('input')
+  if (series.snapshot) slider.setAttribute('aria-label', 'Measurement time')
   slider.max = last
   const output = controls.querySelector('output')
   let frame = initial
