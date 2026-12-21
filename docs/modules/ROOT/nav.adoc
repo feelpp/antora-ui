@@ -10,6 +10,7 @@
 ** xref:dynamic-processor.adoc[Dynamic Processor]
 ** xref:source-highlighting.adoc[Source Highlighting]
 ** xref:copy-to-clipboard.adoc[Copy to Clipboard]
+** xref:simulation-fields.adoc[Simulation fields]
 //** xref:plotly.adoc[Plotly]
 ** xref:pseudocode.adoc[Pseudocode]
 ** xref:lead.adoc[Lead Paragraphs]

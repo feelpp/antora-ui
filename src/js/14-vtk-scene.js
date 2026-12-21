@@ -2,8 +2,13 @@
   'use strict'
   /* global IntersectionObserver */
   const links = document.querySelectorAll('a.vtk-scene[href]')
-  if (!links.length || !window.IntersectionObserver) return
+  const studies = document.querySelectorAll('a.study-view[href]')
+  if (!links.length && !studies.length) return
   const bundle = new URL('vtk-scene.js', document.getElementById('site-script').src)
+  // Keep the index and its alternative content available. In particular,
+  // hidden tabs and long study lists should not allocate WebGL contexts.
+  for (const link of studies) addStudy(link)
+  if (!links.length || !window.IntersectionObserver) return
   const observer = new IntersectionObserver((entries) => {
     for (const entry of entries) {
       if (!entry.isIntersecting) continue
@@ -14,6 +19,45 @@
 
   // Only enhance dedicated scene links. A plain link still works without WebGL.
   for (const link of links) observer.observe(link)
+
+  function addStudy (link) {
+    const panel = document.createElement('section')
+    panel.className = 'simulation-view'
+    panel.setAttribute('aria-label', link.textContent)
+    const button = document.createElement('button')
+    button.type = 'button'
+    button.className = 'sim-open'
+    button.setAttribute('aria-expanded', 'false')
+    button.textContent = 'Explore fields'
+    panel.append(button)
+    const container = link.closest('.paragraph') || link.closest('p') || link
+    container.before(panel)
+    let active
+    let dispose
+    function close () {
+      if (dispose) dispose()
+      dispose = null
+      active.remove()
+      active = null
+      button.textContent = 'Explore fields'
+      button.setAttribute('aria-expanded', 'false')
+    }
+    button.addEventListener('click', async () => {
+      if (active) return close()
+      const target = document.createElement('div')
+      target.textContent = 'Loading viewer…'
+      active = target
+      panel.append(target)
+      button.textContent = 'Close fields'
+      button.setAttribute('aria-expanded', 'true')
+      try {
+        const viewer = await import(bundle.href)
+        if (target === active) dispose = viewer.showStudy(target, link.href)
+      } catch (error) {
+        target.textContent = 'Interactive view unavailable. Use the data index below.'
+      }
+    })
+  }
 
   async function load (link) {
     const view = document.createElement('section')
