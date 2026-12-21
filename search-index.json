@@ -314,30 +314,36 @@
     },
     {
       "id": 53,
+      "title": "Explore simulation fields :: Feel++ Project",
+      "content": "Edit this Page Download as .pdf Explore simulation fields Use role=study-view on a link to a local data index to let readers compare runs or follow a field over time. Keep the figure and the link to the measurements next to it. Readers can still use them when WebGL is unavailable. For a single surface packaged as a VTK.js scene, keep role=vtk-scene on the scene link. 1. Add a view to a study Place each link in its own paragraph. These two examples use the existing attachments in the CFD module of the Toolboxes Manual. xref:attachment$laminar_isothermal_backward_facing_step/datasets.json[Step data index,role=study-view] xref:attachment$stokes_boundary_layer/datasets.json[Plate data index,role=study-view] Explore fields loads the viewer and the first run in the index. Changing the run cancels a pending download. Close fields stops playback and releases the graphics context. Two views on one page have separate controls. 1.1. Flow behind a step Select Pressure or Speed, then change the mes",
+      "url": "/antora-ui/feelpp-antora-ui/simulation-fields.html"
+    },
+    {
+      "id": 54,
       "title": "Source Highlighting :: Feel++ Project",
       "content": "Edit this Page Download as .pdf Source Highlighting Source highlighting is applied to text that’s assigned the source block style (either explicitly or implicitly) and a source language. The source language is defined either on the block or inherited from the source-language document attribute. Source Highlighting is provided by Highlight.js. Source block with source highlighting [#hello,python] ---- print('Hello World') ---- Here’s the result: print('Hello World') In addition, mpirun commands are also highlighted using a custom syntax highlighter: [,mpirun] ---- mpirun -np 4 feelpp_toolbox_electric \\ --case \"github:{path:toolboxes/electric/cvg}\" \\ --case.config-file 2d.cfg ---- Here’s the result: mpirun -np 4 feelpp_toolbox_electric \\ --case \"github:{path:toolboxes/electric/cvg}\" \\ --case.config-file 2d.cfg Case option --case \"github:{path:toolboxes/electric/cvg}\" Case config file option --case.config-file 2d.cfg As you can see, the command mpirun and the command line options are high",
       "url": "/antora-ui/feelpp-antora-ui/source-highlighting.html"
     },
     {
-      "id": 54,
+      "id": 55,
       "title": "UI Element Style Guide :: Feel++ Project",
       "content": "Edit this Page Download as .pdf UI Element Style Guide When creating a UI theme for Antora, there are certain elements in the UI that require support from the CSS to work correctly. This list includes elements in the shell (i.e., frame) and in the document content. This document identifies these UI elements. 1. Document Content The HTML in the main content area is generated from AsciiDoc using Asciidoctor. AsciiDoc has numerous content elements that require assistance from CSS to render properly. These elements include: Inline text emphasis Admonitions Source Highlighting Copy to Clipboard Pseudocode",
       "url": "/antora-ui/feelpp-antora-ui/style-guide.html"
     },
     {
-      "id": 55,
+      "id": 56,
       "title": "Support Policy :: Feel++ Project",
       "content": "Edit this Page Download as .pdf Support Policy This support policy outlines the available support channels for Feel++ users and sets expectations for response times and support scope. 1. Support Philosophy Feel++ is an open-source scientific computing platform developed primarily for research and education. Our support model reflects this mission: Community-driven: Primary support through user community Educational focus: Priority on learning and knowledge sharing Research-oriented: Support for academic and scientific applications Best-effort basis: Volunteer-based support with no guarantees 2. Support Channels 2.1. Community Support (Free) 2.1.1. GitHub Issues Purpose: Bug reports, feature requests, technical questions URL: github.com/feelpp/feelpp/issues Response time: Best effort, typically 1-7 days Who responds: Maintainers and community members 2.1.2. Discussions Forum Purpose: General questions, usage help, troubleshooting URL: github.com/orgs/feelpp/discussions Response time: Be",
       "url": "/antora-ui/feelpp-antora-ui/support-policy.html"
     },
     {
-      "id": 56,
+      "id": 57,
       "title": "Terms of Use :: Feel++ Project",
       "content": "Edit this Page Download as .pdf Terms of Use These terms of use govern your access to and use of Feel++ software, documentation, and related services provided by Cemosis and Université de Strasbourg. 1. Acceptance of Terms By accessing or using Feel++ software, documentation, or any related services, you agree to be bound by these Terms of Use and all applicable laws and regulations. 2. License and Software Use 2.1. Open Source License Feel++ is distributed under open source licenses. The specific license terms for each component are included with the software distribution and take precedence over these general terms where applicable. 2.2. Permitted Use You may: Use Feel++ software for research, educational, and commercial purposes in accordance with the applicable licenses Modify and distribute the software according to license terms Access and use the documentation for learning and reference purposes Contribute to the project development following our contribution guidelines 2.3. Res",
       "url": "/antora-ui/feelpp-antora-ui/terms-of-use.html"
     },
     {
-      "id": 57,
+      "id": 58,
       "title": "Redirect Notice",
       "content": "Redirect Notice The page you requested has been relocated to https://feelpp.github.io/antora-ui/feelpp-antora-ui/index.html.",
       "url": "/antora-ui/index.html"
