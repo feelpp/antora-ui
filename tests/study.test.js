@@ -65,8 +65,13 @@ function phaseArchive (change = () => {}) {
 }
 
 const studyLink = 'link:/data/index.json[Study data,role=study-view]'
+const guideRoot = resolve(__dirname, '../docs/modules/ROOT')
+const guide = readFileSync(resolve(guideRoot, 'pages/simulation-fields.adoc'), 'utf8')
+function guideIndex (file) {
+  return JSON.parse(readFileSync(resolve(guideRoot, 'attachments/fields', file + '.json'), 'utf8'))
+}
 
-async function setup (t, options = {}, source = studyLink + '\n\n' + studyLink) {
+async function setup (t, options = {}, source = studyLink + '\n\n' + studyLink, index) {
   const browser = await chromium.launch({ args: ['--enable-unsafe-swiftshader'] })
   t.after(() => browser.close())
   const page = await browser.newPage({ viewport: { width: 320, height: 900 }, ...options })
@@ -75,7 +80,7 @@ async function setup (t, options = {}, source = studyLink + '\n\n' + studyLink) 
   const loads = []
   page.on('pageerror', (err) => errors.push(err.message))
   const files = { step: zipSync(step), plate: zipSync(plate) }
-  const runs = {
+  const runs = index || {
     steady: { title: 'Steady run', mean: 2, scene: asset('step', files.step) },
     transient: { scene: asset('plate', files.plate) },
     measurements: { archive: { href: 'measurements.zip' } },
@@ -108,9 +113,7 @@ async function setup (t, options = {}, source = studyLink + '\n\n' + studyLink) 
 }
 
 test('the guide mounts a viewer for each example outside the source listings', async (t) => {
-  const root = resolve(__dirname, '../docs/modules/ROOT')
-  const source = readFileSync(resolve(root, 'pages/simulation-fields.adoc'), 'utf8')
-  const { page, loads } = await setup(t, {}, source)
+  const { page, loads } = await setup(t, {}, guide)
   const links = page.locator('article a.study-view')
   const hrefs = await links.evaluateAll((items) => items.map((item) => item.getAttribute('href')))
   const examples = [['plate', 'plate-1', 1], ['step', 'step-1', 4], ['phase', 'phase-1', 3]]
@@ -120,15 +123,54 @@ test('the guide mounts a viewer for each example outside the source listings', a
   for (const [file, format, count] of examples) {
     const path = `fields/${file}.json`
     assert.ok(hrefs.includes('attachment$' + path))
-    const runs = Object.values(JSON.parse(readFileSync(resolve(root, 'attachments', path), 'utf8')))
-    assert.equal(runs.length, count)
-    for (const { scene } of runs) {
-      assert.equal(scene.format, format)
-      assert.match(scene.file_id, /^[0-9a-f]{24}$/)
-      assert.match(scene.sha256, /^[0-9a-f]{64}$/)
-      assert.ok(Number.isInteger(scene.size) && scene.size > 0)
+    const runs = Object.values(guideIndex(file))
+    assert.equal(runs.filter((run) => run.scene).length, count)
+    assert.equal(runs.length, count + (file === 'plate' ? 1 : 0))
+    for (const { scene, archive, view } of runs) {
+      if (scene) assert.equal(scene.format, format)
+      else assert.equal(view, undefined)
+      const asset = scene || archive
+      assert.match(asset.file_id, /^[0-9a-f]{24}$/)
+      assert.match(asset.sha256, /^[0-9a-f]{64}$/)
+      assert.ok(Number.isInteger(asset.size) && asset.size > 0)
     }
   }
+})
+
+test('the plate recipe drops the field for a probe archive and restores it on return', async (t) => {
+  const index = guideIndex('plate')
+  // Use the documented view and menu with a small local field fixture.
+  index['stokes-layer'].scene = { ...asset('plate', zipSync(plate)), format: 'plate-1' }
+  const { first, toggle, select, loads, errors } = await setup(t, {}, studyLink, index)
+  const file = index['stokes-coarse'].archive.file_id
+  await toggle.press('Enter')
+  const isolines = first.getByLabel('Isolines', { exact: true })
+  await isolines.waitFor()
+  assert.equal(await select.inputValue(), 'stokes-layer')
+  await select.selectOption('stokes-coarse')
+  const link = first.getByRole('link', { name: 'Download run' })
+  await link.waitFor()
+  assert.equal(await link.getAttribute('href'), 'https://girder.math.unistra.fr/api/v1/file/' + file + '/download')
+  assert.equal(await first.locator('canvas, .sim-playback, .sim-charts').count(), 0)
+  assert.deepEqual(loads, ['/_/js/vtk-scene.js', '/data/index.json', '/data/plate'])
+  await select.selectOption('stokes-layer')
+  await isolines.waitFor()
+  assert.equal(await first.getByRole('link', { name: 'Download fields' }).getAttribute('href'), 'https://study.test/data/plate')
+  assert.deepEqual(errors, [])
+})
+
+test('the author examples work when copied into a page without JavaScript', async (t) => {
+  const examples = Array.from(guide.matchAll(/^\[source,asciidoc\]\n----\n([\s\S]*?)\n----$/gm), (m) => m[1])
+  const minimal = examples.find((text) => text.includes('role=study-view'))
+  const download = examples.find((text) => text.includes('Download the probe histories'))
+  assert.ok(minimal && download)
+  const { page, loads } = await setup(t, { javaScriptEnabled: false }, minimal + '\n\n' + download)
+  const links = page.locator('article a')
+  assert.equal(await links.count(), 2)
+  assert.equal(await links.first().getAttribute('href'), 'attachment$fields/plate.json')
+  const file = guideIndex('plate')['stokes-coarse'].archive.file_id
+  assert.equal(await links.last().getAttribute('href'), 'https://girder.math.unistra.fr/api/v1/file/' + file + '/download')
+  assert.deepEqual(loads, [])
 })
 
 test('study links share a lazy bundle and keep run, field and playback state independent', async (t) => {

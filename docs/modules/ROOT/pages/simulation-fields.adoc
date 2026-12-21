@@ -12,7 +12,7 @@ The plots and measurements work without WebGL.
 xref:attachment$fields/plate.json[Oscillating plate data index (JSON),role=study-view]
 
 How far does the motion of the plate reach into the fluid?
-Press *Play* and switch between the five probe heights.
+Keep *80 steps per cycle* selected, press *Play* and switch between the five probe heights.
 
 The viewer opens at 0.25 s. At 0.1 m above the plate, the computed velocity is 0.84595 m/s.
 The finite-layer solution gives 0.84620 m/s.
@@ -34,6 +34,13 @@ Use the arrow keys on the slider to move through the 3,200 states in increments 
 *Home* returns to the start and *End* selects 39.9875 s.
 Playback follows physical time and may skip frames on a slow device.
 Enable *Isolines* at 0 m/s to locate velocity reversals at each saved time.
+
+Now select *40 steps per cycle* under *Run*.
+This calculation saved the probe histories without a field series.
+The viewer clears the previous field and offers *Download run*.
+At 2 m, the amplitude falls 1.637% below the periodic solution with 40 steps per cycle and 0.422% below it with 80.
+Check the rows for `stokes-coarse` and `stokes-layer` in the probe comparisons above.
+Select *80 steps per cycle* again to resume exploring the fields.
 
 == Flow behind a step
 
@@ -120,31 +127,35 @@ image::{cfpdes}/_images/cahn-hilliard/spinodal-3d.png[Concentration on the middl
 
 == Add a view to a study
 
-Store the data indexes under `attachments/fields/` in your Antora module.
-Put each link in its own paragraph with the role `study-view`.
-These are the links used above.
+For one interactive study, put a single link in its own paragraph.
+Save the <<_prepare_the_data_index,plate index below>> as `attachments/fields/plate.json` in the same Antora module as your page.
+Paste this line into the page, with a blank line on each side.
 
 [source,asciidoc]
 ----
 xref:attachment$fields/plate.json[Oscillating plate data index (JSON),role=study-view]
-
-xref:attachment$fields/step.json[Backward-facing step data index (JSON),role=study-view]
-
-xref:attachment$fields/phase.json[Cahn–Hilliard data index (JSON),role=study-view]
 ----
 
-*Explore fields* loads the first run in the index.
+Antora resolves the attachment for the current component and version.
+The UI uses `role=study-view` to add *Explore fields* and the link text to name the panel.
+The link still opens the JSON when JavaScript is unavailable.
+Use a distinct description for each index and keep a figure, a measured value and a direct download in the article.
+
+The viewer starts with the first run in the index.
 Changing the run cancels a pending download.
 *Close fields* stops playback and releases the graphics context.
-Two views on one page have separate controls.
+Group variants of one study in one index so readers can switch runs.
+To compare two studies in the same article, give each its own link and index.
+Each viewer has independent controls.
 
-Keep a static figure and a link to the measurements beside each view.
 For a single surface packaged as a VTK.js scene, use `role=vtk-scene` on the scene link.
 
 == Prepare the data index
 
-Use one JSON object with a key per run.
-This is the index for the oscillating plate above.
+This complete index drives the <<_flow_above_an_oscillating_plate,oscillating plate example>>.
+Each top-level key identifies a run. Keep the keys unique and use `title` for the label in the *Run* menu.
+The first entry supplies a field series in `scene` and offers a zero-velocity contour in `view`.
+The second supplies a downloadable `archive` of measurements.
 
 [source,json]
 ----
@@ -152,12 +163,27 @@ include::attachment$fields/plate.json[]
 ----
 
 * Use a public `file_id` from Girder at `girder.math.unistra.fr` or a same-origin `href` relative to the index, such as `"href": "plate.zip"`.
-* Give the exact ZIP size in bytes and the lowercase SHA-256 digest.
-Serve the page over HTTPS or localhost so that the browser can verify the digest.
+* For a `scene`, give the exact ZIP size in bytes and the lowercase SHA-256 digest.
+Serve the page over HTTPS or localhost so the browser can verify the field archive before rendering.
+For a download-only `archive`, the browser follows a direct link. Readers can use the size and digest to check the file themselves.
 * The run key supplies the label when `title` is absent.
 A run with only an `archive` entry offers a download without showing a field from a different run.
 * Keep the index within 512 KiB and 200 runs.
-Each ZIP can contain up to 32 entries, 32 MiB compressed and 64 MiB uncompressed.
+Each field ZIP can contain up to 32 entries, 32 MiB compressed and 64 MiB uncompressed.
+
+=== Publish measurements without a field
+
+When only some runs have fields, use `archive` alone for those with measurements and omit `scene` and `view`.
+If the whole study consists of measurements, link the data directly.
+The following excerpt works on its own and requires no viewer or JSON index.
+
+[source,asciidoc]
+----
+At 2 m, the amplitude error was −1.637% with 40 steps per cycle.
+https://girder.math.unistra.fr/api/v1/file/6b25e3b52db54981c18bbeb8/download[Download the probe histories (ZIP)]
+----
+
+The https://girder.math.unistra.fr/api/v1/file/6b25e3b52db54981c18bbeb8/download[probe archive] contains the time series in `data/values.csv` and the error summary in `data/comparison.csv`.
 
 === Choose the tools for each run
 
@@ -224,6 +250,12 @@ Contour values stay fixed as time and color limits change.
 When the field never crosses the chosen level, the viewer reports the range at that time.
 Interactive geometry is limited to 250,000 input elements per run.
 Use the archived fields and measured profiles for quantitative comparisons.
+
+If a field fails to open, check its download, size and digest first.
+Try the same entry without `view`. If it opens, restore one tool at a time.
+Check the field identifier, mesh dimension and level against the saved data.
+For example, `velocity-x` is a scalar on the plate and cannot supply streamlines.
+An empty contour at a single time can be correct even when the level occurs elsewhere in the series.
 
 == Supported field archives
 
