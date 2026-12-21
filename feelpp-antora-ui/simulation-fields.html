@@ -387,70 +387,112 @@ MathJax.Hub.Config({
 <div id="preamble">
 <div class="sectionbody">
 <div class="paragraph">
-<p>Use <code>role=study-view</code> on a link to a local data index to let readers compare runs or follow a field over time.
-Keep the figure and the link to the measurements next to it.
-Readers can still use them when WebGL is unavailable.
-For a single surface packaged as a VTK.js scene, keep <code>role=vtk-scene</code> on the scene link.</p>
+<p>Select <strong>Explore fields</strong> to load either example.
+The plots and measurements work without WebGL.</p>
 </div>
 </div>
 </div>
 <div class="sect1">
-<h2 id="_add_a_view_to_a_study"><a class="anchor" href="#_add_a_view_to_a_study"></a>1. Add a view to a study</h2>
+<h2 id="_flow_above_an_oscillating_plate"><a class="anchor" href="#_flow_above_an_oscillating_plate"></a>1. Flow above an oscillating plate</h2>
 <div class="sectionbody">
 <div class="paragraph">
-<p>Place each link in its own paragraph.
-These two examples use the existing attachments in the CFD module of the Toolboxes Manual.</p>
+<p><a href="_attachments/fields/plate.json" class="xref attachment study-view">Oscillating plate data index (JSON)</a></p>
+</div>
+<div class="paragraph">
+<p>How far does the motion of the plate reach into the fluid?
+Press <strong>Play</strong> and switch between the five probe heights.</p>
+</div>
+<div class="paragraph">
+<p>The viewer opens at 0.25 s. At 0.1 m above the plate, the computed velocity is 0.84595 m/s.
+The finite-layer solution gives 0.84620 m/s.
+At 2 m, the computed velocity is only 0.00123 m/s.</p>
+</div>
+<div class="imageblock">
+<div class="content">
+<img src="https://docs.feelpp.org/toolboxes/latest/cfd/_images/stokes_boundary_layer/velocity.png" alt="Velocity reversals propagate away from the plate and weaken with height" width="660">
+</div>
+</div>
+<div class="paragraph">
+<p><a href="https://docs.feelpp.org/toolboxes/latest/cfd/stokes_boundary_layer/index.html">Oscillating plate study</a> ·
+<a href="https://docs.feelpp.org/toolboxes/latest/cfd/_attachments/stokes_boundary_layer/comparison.csv">Probe comparisons (CSV)</a></p>
+</div>
+<div class="paragraph">
+<p>Select a point on the history to jump to a time or on the vertical cut to choose the nearest probe.
+The solid line shows the computation and the dashed line shows the analytical solution.
+The field and both graphs use the same sample and the color scale stays fixed.</p>
+</div>
+<div class="paragraph">
+<p>Use the arrow keys on the slider to move through the 3,200 states in increments of 0.0125 s.
+<strong>Home</strong> returns to the start and <strong>End</strong> selects 39.9875 s.
+Playback follows physical time and may skip frames on a slow device.</p>
+</div>
+</div>
+</div>
+<div class="sect1">
+<h2 id="_flow_behind_a_step"><a class="anchor" href="#_flow_behind_a_step"></a>2. Flow behind a step</h2>
+<div class="sectionbody">
+<div class="paragraph">
+<p><a href="_attachments/fields/step.json" class="xref attachment study-view">Backward-facing step data index (JSON)</a></p>
+</div>
+<div class="paragraph">
+<p>Where does the flow reattach to the lower wall?
+Compare the four meshes at Re<sub>D</sub> = 389.
+Negative streamwise velocity marks reverse flow.</p>
+</div>
+<div class="paragraph">
+<p>Change <strong>Run</strong> while keeping <strong>Pressure</strong> or <strong>Speed</strong> selected.
+Check the color scale after each switch.
+<strong>Full domain</strong> shows the whole channel and <strong>Reattachment</strong> returns to the step.</p>
+</div>
+<div class="imageblock">
+<div class="content">
+<img src="https://docs.feelpp.org/toolboxes/latest/cfd/_images/laminar_isothermal_backward_facing_step/reattachment.png" alt="Recirculation behind the step extends about eight step heights downstream" width="660">
+</div>
+</div>
+<div class="paragraph">
+<p><a href="https://docs.feelpp.org/toolboxes/latest/cfd/laminar_isothermal_backward_facing_step/index.html">Isothermal step study</a> ·
+<a href="https://docs.feelpp.org/toolboxes/latest/cfd/_attachments/laminar_isothermal_backward_facing_step/matched.csv">Computed and measured profiles (CSV)</a></p>
+</div>
+<div class="paragraph">
+<p>The reattachment distance changes from 8.044 to 8.035 step heights between the base and fine meshes.
+The viewer interpolates the vertex values on triangles.
+Use the matched profiles to compare velocities at the experimental probe locations.</p>
+</div>
+</div>
+</div>
+<div class="sect1">
+<h2 id="_add_a_view_to_a_study"><a class="anchor" href="#_add_a_view_to_a_study"></a>3. Add a view to a study</h2>
+<div class="sectionbody">
+<div class="paragraph">
+<p>Store the data indexes under <code>attachments/fields/</code> in your Antora module.
+Put each link in its own paragraph with the role <code>study-view</code>.
+These are the two links used above.</p>
 </div>
 <div class="listingblock">
 <div class="content">
-<pre class="highlightjs highlight"><code class="language-asciidoc hljs" data-lang="asciidoc">xref:attachment$laminar_isothermal_backward_facing_step/datasets.json[Step data index,role=study-view]
+<pre class="highlightjs highlight"><code class="language-asciidoc hljs" data-lang="asciidoc">xref:attachment$fields/plate.json[Oscillating plate data index (JSON),role=study-view]
 
-xref:attachment$stokes_boundary_layer/datasets.json[Plate data index,role=study-view]</code></pre>
+xref:attachment$fields/step.json[Backward-facing step data index (JSON),role=study-view]</code></pre>
 </div>
 </div>
 <div class="paragraph">
-<p><strong>Explore fields</strong> loads the viewer and the first run in the index.
+<p><strong>Explore fields</strong> loads the first run in the index.
 Changing the run cancels a pending download.
 <strong>Close fields</strong> stops playback and releases the graphics context.
 Two views on one page have separate controls.</p>
 </div>
-<div class="sect2">
-<h3 id="_flow_behind_a_step"><a class="anchor" href="#_flow_behind_a_step"></a>1.1. Flow behind a step</h3>
 <div class="paragraph">
-<p>Select <strong>Pressure</strong> or <strong>Speed</strong>, then change the mesh.
-The field stays selected when it is available on both meshes.
-Read the scale for each run before comparing colors.
-The inlet mean speed enables a third view of the streamwise velocity divided by that mean.
-When the run supplies a reattachment distance, <strong>Full domain</strong> switches from the region around the step to the whole channel.</p>
-</div>
-<div class="paragraph">
-<p>The viewer interpolates the exported vertex values on triangles.
-Use the matched profile data to compare velocities at the experimental probe locations.</p>
-</div>
-</div>
-<div class="sect2">
-<h3 id="_flow_above_an_oscillating_plate"><a class="anchor" href="#_flow_above_an_oscillating_plate"></a>1.2. Flow above an oscillating plate</h3>
-<div class="paragraph">
-<p>Choose a probe height and use the arrow keys on the time slider to step through the saved frames.
-<strong>Home</strong> selects the initial field.
-<strong>Play</strong> follows physical time and can skip frames on a slow device.
-The field, vertical cut, computed velocity and finite-layer reference always use the same sample.
-The scale stays fixed throughout the series.</p>
-</div>
-<div class="paragraph">
-<p>Select a position on the history to jump to the nearest saved time.
-Select a position on the vertical cut to choose the nearest probe.
-The solid line shows the computed velocity and the dashed line shows the reference.</p>
-</div>
+<p>Keep a static figure and a link to the measurements beside each view.
+For a single surface packaged as a VTK.js scene, use <code>role=vtk-scene</code> on the scene link.</p>
 </div>
 </div>
 </div>
 <div class="sect1">
-<h2 id="_prepare_the_data_index"><a class="anchor" href="#_prepare_the_data_index"></a>2. Prepare the data index</h2>
+<h2 id="_prepare_the_data_index"><a class="anchor" href="#_prepare_the_data_index"></a>4. Prepare the data index</h2>
 <div class="sectionbody">
 <div class="paragraph">
 <p>Use one JSON object with a key per run.
-This entry uses the public field archive of the oscillating plate.</p>
+This is the index for the oscillating plate above.</p>
 </div>
 <div class="listingblock">
 <div class="content">
@@ -489,7 +531,7 @@ Each ZIP can contain up to 32 entries, 32 MiB compressed and 64 MiB uncompressed
 </div>
 </div>
 <div class="sect1">
-<h2 id="_supported_field_archives"><a class="anchor" href="#_supported_field_archives"></a>3. Supported field archives</h2>
+<h2 id="_supported_field_archives"><a class="anchor" href="#_supported_field_archives"></a>5. Supported field archives</h2>
 <div class="sectionbody">
 <div class="paragraph">
 <p>The two layouts below use little-endian 32-bit floating-point values and unsigned 32-bit indices.
