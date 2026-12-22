@@ -39,9 +39,15 @@ test('the UI bundle contains the scripts and styles used by the default template
       return [...doc.querySelectorAll('script[src], link[rel="stylesheet"][href]')]
         .map(el => el.getAttribute('src') || el.getAttribute('href'))
         .filter(path => path.startsWith('/_/'))
+        .map(path => new URL(path, 'https://docs.example.org').pathname)
     }, html)
     assert.ok(paths.includes('/_/js/site.js'))
     assert.ok(paths.includes('/_/css/site.css'))
+    assert.ok(paths.includes('/_/mathjax/MathJax.js'))
+    for (const asset of ['config/TeX-AMS_CHTML.js', 'extensions/TeX/mhchem3/mhchem.js',
+      'fonts/HTML-CSS/TeX/woff/MathJax_Main-Regular.woff', 'LICENSE']) {
+      assert.ok(files.has('/_/mathjax/' + asset), asset)
+    }
     const missing = paths.filter(path => !files.has(path))
     assert.deepEqual(missing, [])
   }
