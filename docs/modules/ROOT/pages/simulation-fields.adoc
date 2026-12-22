@@ -390,3 +390,60 @@ For cuts, use `position` for both the axis and the first column. It must increas
 Give each curve a `coordinate` label such as `x/L`. Supply a `reference` column in the same units to overlay the exact solution.
 Use one to sixteen curves and a file of at most 512 KiB. Keep a direct link to the CSV on the page.
 Use `profiles` for comparisons between runs. Independent `samples` apply to a single surface without a comparison group.
+
+== Inspect coupled fields
+
+Use the same `study-view` link for a fixed XY surface with two physics fields.
+Keep the original scene and add a local JSON file next to the study index.
+Set `coupling.href` to its filename, `coupling.size` to its exact length in bytes (up to 8 MiB) and `coupling.sha256` to its lowercase digest.
+Supply one run without a comparison group, deformation or a second mesh.
+The viewer checks the scene digest, field time, units and point or cell associations before enabling a probe.
+
+To compare a heat source on cells with a nodal temperature, put this object in the run's `view` property.
+
+[source,json]
+----
+{"pair":["Joule heating","Temperature"],"probe":true}
+----
+
+The two fields share a camera and keep independent color ranges.
+Tap either field or select a maximum. A nodal maximum marks a vertex. A cell maximum marks the triangle centroid.
+At a shared vertex or edge, choose an incident *Element* to read its own cell value.
+The nodal reading uses linear interpolation within that triangle. The values in the last row apply to the entire selected region.
+
+For convection, use a single scalar map with a vector overlay instead.
+
+[source,json]
+----
+{
+  "field":"Dimensionless temperature",
+  "probe":true,
+  "streamlines":{"field":"velocity","x":0.5,"seeds":12,"visible":true},
+  "isolines":{"field":"Dimensionless temperature","value":0}
+}
+----
+
+To link a profile to this map, give a curve in `samples.curves` a moving `coordinate` of `x` or `y` and a fixed perpendicular coordinate `at`.
+For example, `"coordinate":"y","at":0.5` moves the probe vertically along x = 0.5.
+The chart reads the CSV. The probe samples the surface, so higher-order solver measurements can differ from vertex interpolation.
+Moving the profile cursor returns the probe to the cut after a free selection.
+
+=== Describe the shared mesh
+
+The companion uses `format` equal to `coupled-1` and the following properties.
+
+[cols="1,3",options="header"]
+|===
+|Property |Meaning
+|`sceneSha256`, `time`, `coordinateUnit`
+|Digest of the scene archive, displayed time in seconds (or `null` for a steady view) and coordinate unit. Use an empty unit string for dimensionless data.
+|`fields`
+|An ordered list of `name`, `unit` and `association` (`point` or `cell`) for every scalar in the scene.
+|`regions`
+|Consecutive mesh parts with unique `name`, `nodes` and `cells` counts. Each triangle references nodes from its own part. Keep coincident interface vertices separate. Optional `measurements` list the `label`, numeric `value` and `unit` of each regional quantity.
+|`vector` (optional)
+|Set `id`, `unit`, `association` equal to `point`, `components` equal to 2, and `regions` to the active part names. Supply interleaved x and y `values` in scene order, skipping inactive parts. Streamlines stop at disconnected boundaries.
+|===
+
+Limit a coupled scene to 250,000 triangles. Contours require nodal scalars.
+Use separate studies if the fields have different supports or recording times.

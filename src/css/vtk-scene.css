@@ -334,6 +334,7 @@
 }
 
 .doc .sim-canvas.sim-pair {
+  width: 100%;
   height: auto;
   /* stylelint-disable-next-line property-no-unknown */
   aspect-ratio: 2;
@@ -368,6 +369,65 @@
 .doc .sim-pair-scales .sim-ticks {
   gap: 0.1rem;
   font-size: clamp(0.62rem, 1.65vw, 0.76rem);
+}
+
+.doc .sim-canvas.sim-stack {
+  /* stylelint-disable-next-line property-no-unknown */
+  aspect-ratio: 0.63;
+  max-height: 36rem;
+}
+
+.doc .sim-pane-title {
+  position: absolute;
+  top: 0.4rem;
+  left: 0.6rem;
+  max-width: 46%;
+  padding: 0.12rem 0.4rem;
+  background: rgba(255, 255, 255, 0.9);
+  font-weight: 600;
+  pointer-events: none;
+}
+
+.doc .sim-pane-1 {
+  left: calc(50% + 0.6rem);
+}
+
+.doc .sim-stack .sim-pane-1 {
+  top: calc(50% + 0.4rem);
+  left: 0.6rem;
+}
+
+.doc .sim-probe-mark {
+  position: absolute;
+  box-sizing: border-box;
+  width: 14px;
+  height: 14px;
+  border: 2px solid white;
+  border-radius: 50%;
+  box-shadow: 0 0 0 2px #122843;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+
+.doc .sim-probe {
+  border-top: 1px solid var(--sim-border);
+  padding: 0.75rem 1rem;
+  line-height: 1.6;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.doc .sim-locations {
+  display: flex;
+  gap: 0.4rem;
+  flex-wrap: wrap;
+  align-items: center;
+  margin-bottom: 0.35rem;
+}
+
+.doc .sim-integrals,
+.doc .sim-position {
+  color: var(--sim-muted);
 }
 
 .doc .sim-field-tools,

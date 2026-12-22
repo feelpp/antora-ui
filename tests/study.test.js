@@ -114,6 +114,86 @@ async function setup (t, options = {}, source = studyLink + '\n\n' + studyLink, 
   return { page, first, toggle, select, ticks, files, runs, loads, errors }
 }
 
+function twoParts (files) {
+  files.surface = require('./surface-fixture')(true)
+  const scene = { ...asset('surface', files.surface), format: 'surface-1' }
+  const extra = {
+    format: 'coupled-1', sceneSha256: scene.sha256, coordinateUnit: 'm', time: 9.975,
+    fields: [
+      { name: 'Displacement', unit: 'mm', association: 'point' },
+      { name: 'Stress', unit: 'MPa', association: 'cell' },
+    ],
+    regions: [{ name: 'A', nodes: 3, cells: 1 }, { name: 'B', nodes: 3, cells: 1 }],
+  }
+  function run (name, view, change = {}) {
+    files[name] = json({ ...extra, ...change })
+    return { scene, coupling: asset(name, files[name]), view }
+  }
+  return run
+}
+
+test('coupled panes share a probe and keep the two traces at an interface', async (t) => {
+  const { page, first, toggle, files, runs, ticks, errors } = await setup(t, { hasTouch: true }, studyLink, {})
+  runs.pair = twoParts(files)('pair.json', { probe: true, pair: ['Stress', 'Displacement'] })
+  await toggle.click()
+  const probe = first.locator('.sim-local')
+  await probe.waitFor()
+  assert.deepEqual(await ticks.allTextContents(), ['-10', '10', '30', '0', '1', '2'])
+  assert.match(await probe.innerText(), /Stress \(cell\) 30 MPa/)
+  await first.getByText('Max Displacement', { exact: true }).click()
+  assert.match(await probe.innerText(), /Stress \(cell\) -10 MPa · Displacement \(nodal\) 2 mm/)
+  const region = first.getByLabel('Element', { exact: true })
+  await region.selectOption({ index: 1 })
+  assert.match(await probe.innerText(), /Stress \(cell\) 30 MPa · Displacement \(nodal\) 2 mm/)
+  const canvas = first.locator('.sim-canvas')
+  await first.locator('.sim-stack').waitFor()
+  assert.equal(await first.locator('.sim-probe-mark:visible').count(), 2)
+  const { width, height } = await canvas.boundingBox()
+  await canvas.tap({ position: { x: width / 2, y: height * 0.75 } })
+  assert.match(await first.locator('.sim-position').innerText(), /Selected point/)
+  assert.match(await probe.innerText(), /Displacement \(nodal\) (0\.9|1)/)
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await first.locator('.sim-stack').waitFor({ state: 'detached' })
+  await canvas.click({ position: { x: 2, y: 2 } })
+  assert.match(await probe.innerText(), /Outside/)
+  assert.deepEqual(errors, [])
+})
+
+test('coupled profiles drive a vector probe and reject mismatched companions', async (t) => {
+  const { first, toggle, select, files, runs, errors } = await setup(t, {}, studyLink, {})
+  const run = twoParts(files)
+  const vector = { id: 'v', components: 2, association: 'point', regions: ['B'], unit: 'm/s', values: [1, 1, 1, 1, 1, 1] }
+  const view = { probe: true, streamlines: { field: 'v', x: 0.5, seeds: 5, visible: true } }
+  files.csv = strToU8('position,p\n0,1\n1,2')
+  runs.good = {
+    ...run('data.json', view, { vector }),
+    samples: {
+      ...asset('csv', files.csv), axis: 'position',
+      curves: [{ column: 'p', label: 'Cut', coordinate: 'y', at: 0.25 }],
+    },
+  }
+  runs.bad = run('bad.json', view, { vector, sceneSha256: '0'.repeat(64) })
+  runs.time = run('time.json', view, { vector, time: 1 })
+  runs.region = run('part.json', view, { vector, regions: [{ name: 'B', cells: 1, nodes: 6 }] })
+  runs.vector = run('vec.json', view, { vector: { ...vector, values: [1] } })
+  runs.cell = run('cell.json', { probe: true, isolines: { field: 'Stress', value: 1 } })
+  runs.path = run('../file.json', view, { vector })
+  await toggle.click()
+  const slider = first.getByLabel('Probe position')
+  await slider.waitFor()
+  assert.match(await first.locator('.sim-local').innerText(), /v x 1 m\/s/)
+  await slider.press('Home')
+  assert.match(await first.locator('.sim-position').innerText(), /Profile · \(0\.25, 0\)/)
+  assert.doesNotMatch(await first.locator('.sim-local').innerText(), /v x/)
+  for (const key of ['bad', 'time', 'region', 'vector', 'cell', 'path']) {
+    await select.selectOption(key)
+    await first.getByText(/Cannot display/).waitFor()
+    assert.equal(await first.locator('canvas').count(), 0)
+  }
+  assert.deepEqual(errors, [])
+})
+
 test('surface histories leave the field time, deformation and cell extrema unchanged', async (t) => {
   const { page, first, toggle, files, runs, ticks, errors } = await setup(t, {}, studyLink, {})
   files.surface = require('./surface-fixture')()

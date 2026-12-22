@@ -89,7 +89,9 @@ export function samples (table, { axis, curves }, time) {
       const axis = curves[k].coordinate
       check(typeof axis === 'string' && axis.trim())
       const curve = (i) => rows.map((r) => [r[0], r[i]])
-      return { name, axis, curve: curve(j), exact: ref ? curve(ref) : null, markers: [] }
+      const at = curves[k].at
+      check(at === undefined || (Number.isFinite(at) && ['x', 'y'].includes(axis)))
+      return { name, axis, at, curve: curve(j), exact: ref ? curve(ref) : null, markers: [] }
     }),
   }
 }

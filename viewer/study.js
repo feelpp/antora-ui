@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 /* global fetch, crypto, AbortController, Option */
 import { profiles, samples } from './comparison.js'
+import { readCoupling } from './coupled.js'
 import { readSurface } from './dataset.js'
 import { maxBytes, readFields } from './fields.js'
 
@@ -63,6 +64,12 @@ async function download (url, run, signal) {
   let data
   if (run.scene.format === 'surface-1') {
     data = readSurface(bytes, run)
+    if (run.coupling) {
+      const { href, file_id: id } = run.coupling
+      if (id || typeof href !== 'string' || !/^[\w-]+\.json$/.test(href)) throw new Error('Expected adjacent field data')
+      const extra = await verified(resource(run.coupling, url), run.coupling, signal, 8 * 1024 * 1024)
+      readCoupling(data, run, JSON.parse(new TextDecoder().decode(extra)))
+    } else if (run.view?.pair || run.view?.probe) throw new Error('Missing coupled field data')
     if (run.samples) {
       const path = resource(run.samples, url)
       if (!path || run.profiles || run.group) throw new Error('Expected an independent table')

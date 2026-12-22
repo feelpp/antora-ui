@@ -143,7 +143,7 @@ function flowTool (parent, config, data, pane, lift, cleanup, draw) {
   let plane
   function trace () {
     if (toggle.checked) {
-      if (!plane) plane = vectorPlane(points, cells, config.field.values)
+      if (!plane) plane = vectorPlane(points, config.field.cells || cells, config.field.values)
       const geometry = flowGeometry(plane, x(), count(), points[2])
       paint(geometry)
       status(geometry.cells.length ? '' : 'No flow at these seeds. Move the seed line.')

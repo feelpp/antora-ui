@@ -37,6 +37,7 @@ export function readView (view, { fields, vectors = [], points, cells, tetrahedr
       expect(points.every((v, i) => i % 3 !== 2 || v === points[2]))
       expect(field.values.every((v, i) => i % 3 !== 2 || !v))
     } else {
+      expect(field.association !== 'cell')
       expect(Number.isFinite(tool.value))
       if (field.range) expect(tool.value >= field.range[0] && tool.value <= field.range[1])
       else expect(field.values.some((v) => v <= tool.value) && field.values.some((v) => v >= tool.value))
