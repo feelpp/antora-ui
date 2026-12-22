@@ -3,7 +3,6 @@
 import { playback } from './playback.js'
 
 const number = new Intl.NumberFormat('en', { maximumSignificantDigits: 5 })
-const concise = (v) => Number(v.toPrecision(3)).toString()
 const colors = ['#006878', '#b74916', '#754c99', '#2f7632']
 export function chart (canvas, xMax, min, max, pad = 32) {
   const w = canvas.clientWidth
@@ -13,15 +12,36 @@ export function chart (canvas, xMax, min, max, pad = 32) {
   canvas.height = Math.round(h * ratio)
   const ctx = canvas.getContext('2d')
   ctx.scale(ratio, ratio)
-  const x = (n) => pad + (w - pad - 12) * n / xMax
-  const y = (v) => 12 + (h - 34) * (max - v) / (max - min)
   ctx.font = '12px system-ui'
+  const ticks = min < 0 && max > 0 ? [min, 0, max] : [min, max]
+  const precision = pad === 32 ? 5 : 3
+  const formatLabels = (digits) => ticks.map((value) => {
+    const rounded = Number(value.toPrecision(digits))
+    const label = pad === 32 && digits === precision ? number.format(value) : String(rounded)
+    if (ctx.measureText(label).width <= pad - 6) return label
+    const scientific = rounded.toExponential()
+    return ctx.measureText(scientific).width < ctx.measureText(label).width ? scientific : label
+  })
+  let labels = formatLabels(precision)
+  // Nearby endpoints need distinct labels even when the ordinary precision is insufficient.
+  for (let digits = precision + 1; new Set(labels).size < ticks.length && digits <= 17; ++digits) {
+    labels = formatLabels(digits)
+  }
+  const left = Math.min(Math.max(0, w - 24),
+    Math.max(pad, ...labels.map((label) => Math.ceil(ctx.measureText(label).width) + 6)))
+  const plotWidth = Math.max(1, w - left - 12)
+  const x = (n) => left + plotWidth * n / xMax
+  const valueAt = (offset) => xMax * (offset - left) / plotWidth
+  const y = (v) => 12 + (h - 34) * (max - v) / (max - min)
   ctx.fillStyle = '#354f65'
   ctx.textAlign = 'right'
-  for (const value of min < 0 && max > 0 ? [min, 0, max] : [min, max]) {
-    ctx.fillText(pad === 32 ? number.format(value) : concise(value), pad - 3, y(value) + 4)
+  for (const [i, value] of ticks.entries()) {
+    // Keep the zero grid line but avoid painting its label over a nearby endpoint.
+    const overlaps = ticks.length === 3 && i === 1 &&
+      Math.min(Math.abs(y(value) - y(min)), Math.abs(y(value) - y(max))) < 14
+    if (!overlaps) ctx.fillText(labels[i], left - 3, y(value) + 4, Math.max(1, left - 6))
     ctx.fillStyle = '#d7e1e9'
-    ctx.fillRect(x(0), y(value), w - pad - 12, 1)
+    ctx.fillRect(x(0), y(value), plotWidth, 1)
     ctx.fillStyle = '#354f65'
   }
   ctx.fillText(String(xMax), x(xMax), h - 4)
@@ -35,7 +55,7 @@ export function chart (canvas, xMax, min, max, pad = 32) {
     ctx.setLineDash([[], [4, 4], [2, 3], [7, 3, 2, 3]][style])
     ctx.stroke()
   }
-  return { x, y, ctx, line }
+  return { x, y, ctx, line, valueAt }
 }
 
 // Use one saved frame index for the mesh, the probe readout and both plots.
@@ -68,14 +88,17 @@ export function timeline (parent, series, drawFrame) {
   // During playback only the position on the history changes.
   const traces = document.createElement('canvas')
   let plottedProbe
+  let profilePosition, historyPosition
 
   function plots (values, probe) {
     if (!profile.clientWidth || !history.clientWidth) return
     const p = chart(profile, ys[ys.length - 1], ...range)
+    profilePosition = p.valueAt
     p.line(cut.length, (j) => ys[j], (j) => values[cut[j]])
     p.ctx.fillText('y (m)', p.x(ys[ys.length - 1] / 2) - 12, profile.clientHeight - 4)
     const at = (i) => i * probes.length + probe
     const h = chart(history, end, ...range)
+    historyPosition = h.valueAt
     if (plottedProbe !== probe || traces.width !== history.width || traces.height !== history.height) {
       h.line(frames, time, (j) => measured[at(j)])
       h.line(frames, time, (j) => reference[at(j)], 1)
@@ -111,10 +134,11 @@ export function timeline (parent, series, drawFrame) {
   const clock = playback(box, series, update)
   select.onchange = () => clock.seek(frame)
   history.onclick = (event) => {
-    clock.seek(Math.round((event.offsetX - 32) / (history.clientWidth - 44) * last))
+    if (historyPosition) clock.seek(Math.round(historyPosition(event.offsetX) / end * last))
   }
   profile.onclick = (event) => {
-    const y = (event.offsetX - 32) * ys[ys.length - 1] / (profile.clientWidth - 44)
+    if (!profilePosition) return
+    const y = profilePosition(event.offsetX)
     select.selectedIndex = probes.reduce((a, v, i) => Math.abs(v - y) < Math.abs(probes[a] - y) ? i : a, 0)
     clock.seek(frame)
   }
@@ -155,10 +179,12 @@ export function phaseTimeline (parent, series, drawFrame) {
   const extent = history.reduce((max, row, i) => Math.max(max, Math.abs(delta(i))), 0)
   const peak = history.reduce((max, row) => Math.max(max, row[2], row[3], row[4]), 0)
   const pad = 61
+  const positions = new Map()
   let index
   function plot (canvas, min, max, curves) {
     if (canvas.clientWidth <= pad + 12) return
     const graph = chart(canvas, end, min, max, pad)
+    positions.set(canvas, graph.valueAt)
     curves.forEach((value, j) => graph.line(history.length, time, value, j))
     const x = graph.x(time(index))
     graph.ctx.fillRect(x, 8, 1, canvas.clientHeight - 25)
@@ -189,7 +215,9 @@ export function phaseTimeline (parent, series, drawFrame) {
   for (const canvas of [drift, total]) {
     observer.observe(canvas)
     canvas.onclick = (event) => {
-      const t = (event.offsetX - pad) * end / (canvas.clientWidth - pad - 12)
+      const position = positions.get(canvas)
+      if (!position) return
+      const t = position(event.offsetX)
       const distance = (i) => Math.abs(time(i) - t)
       clock.seek(history.reduce((best, row, i) => distance(i) < distance(best) ? i : best, 0))
     }

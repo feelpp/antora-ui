@@ -297,6 +297,8 @@ Set `compareAll` to `true` to offer all three or four group members together.
 Readers can switch back to one run to see its complete history.
 
 The shared slider uses the intersection of saved physical times.
+The history plots adapt their axis margins to the measured label widths, using scientific notation when a long decimal would crowd the plot.
+Clicking a plot selects the corresponding saved time or profile coordinate using the same axis scale.
 For example, runs saved at 0, 0.1, 0.2 and at 0, 0.2, 0.4 offer only 0 and 0.2 together.
 The same rule applies to horizontal cuts on layered meshes.
 Set `states` to check the frame count, `timeUnit` for the label and `initial` for a zero-based opening frame.

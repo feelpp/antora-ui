@@ -36,7 +36,7 @@ export function measurements (parent, runs, updates, cleanup, cursor) {
   slider.setAttribute('aria-label', 'Probe position')
   if (profile) box.querySelector('.sim-readings').append(slider)
   let frame = 0
-  let curves, markers, xmin, xmax, min, max, player
+  let curves, markers, xmin, xmax, min, max, player, positionAt
   function selectMetric () {
     const k = select.selectedIndex
     const label = metrics[k]
@@ -98,7 +98,8 @@ export function measurements (parent, runs, updates, cleanup, cursor) {
     }
     values.textContent = notes.join('\n')
     if (!profile && !timed) return
-    const { ctx, x, y, line } = chart(canvas, xmax, min, max, 52)
+    const { ctx, x, y, line, valueAt } = chart(canvas, xmax, min, max, 52)
+    positionAt = valueAt
     for (const [j, points] of curves.entries()) {
       line(points.length, (i) => points[i][0], (i) => points[i][1], j)
     }
@@ -161,7 +162,8 @@ export function measurements (parent, runs, updates, cleanup, cursor) {
     cleanup.push(() => player.dispose())
   }
   canvas.onclick = (event) => {
-    const pos = Math.min(xmax, Math.max(xmin, (event.offsetX - 52) / (canvas.clientWidth - 64) * xmax))
+    if (!positionAt) return
+    const pos = Math.min(xmax, Math.max(xmin, positionAt(event.offsetX)))
     if (profile) {
       slider.value = pos
       draw()
