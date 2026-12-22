@@ -11,6 +11,7 @@ import { readScene, surfaceModel } from './dataset.js'
 import { regionRange, scaleControls } from './color-scale.js'
 import { study } from './study.js'
 import { measurements } from './measurements.js'
+import { probe } from './probe.js'
 import { linkSections } from './comparison.js'
 import { fieldTools, recordedLayers } from './field-tools.js'
 import { phaseTimeline, timeline } from './timeline.js'
@@ -63,7 +64,7 @@ function frame (parent, recipe) {
   }
   const legends = (paired ? recipe.fields.slice(0, 2) : [null]).map((field) => {
     const legend = element(controls, 'div', 'sim-legend')
-    if (field) element(legend, 'strong', '', field.name)
+    if (field) element(legend, 'strong', '', field.name + (field.unit ? ' (' + field.unit + ')' : ''))
     element(legend, 'div', 'sim-ramp').style.backgroundImage = 'linear-gradient(to right,' + colors.join(',') + ')'
     const marks = element(legend, 'div', 'sim-ticks')
     if (!paired) marks.setAttribute('aria-live', 'polite')
@@ -349,6 +350,12 @@ function mount (view, data, cleanup) {
     renderWindow.delete()
   })
   const secondary = recipe.paired ? vtkRenderer.newInstance() : null
+  const linked = Boolean(secondary && data.coupling)
+  if (linked) {
+    for (const [i, field] of recipe.fields.entries()) {
+      element(canvas, 'span', 'sim-pane-title sim-pane-' + i, field.name)
+    }
+  }
   if (secondary) {
     secondary.setBackground(...renderer.getBackground())
     secondary.setActiveCamera(renderer.getActiveCamera())
@@ -404,7 +411,14 @@ function mount (view, data, cleanup) {
     const y = (y0 + y1) / 2
     const z = (z0 + z1) / 2
     const radius = Math.hypot(x1 - x0, y1 - y0, z1 - z0)
-    const aspect = canvas.clientWidth / (single ? 1 : panes.length) / canvas.clientHeight || 1
+    const stack = linked && canvas.clientWidth < 560
+    if (linked && canvas.classList.contains('sim-stack') !== stack) {
+      canvas.classList.toggle('sim-stack', stack)
+      renderer.setViewport(...(stack ? [0, 0.5, 1, 1] : [0, 0, 0.5, 1]))
+      secondary.setViewport(...(stack ? [0, 0, 1, 0.5] : [0.5, 0, 1, 1]))
+      window3d.resize()
+    }
+    const aspect = canvas.clientWidth / (stack ? 0.5 : single ? 1 : panes.length) / canvas.clientHeight || 1
     if (data.surfaces) {
       // Frame the saved cuts rather than the whole outlet. The optional
       // full view keeps the complete 3D geometry in the frustum.
@@ -508,6 +522,10 @@ function mount (view, data, cleanup) {
   window3d.resize()
   select.onchange()
   layers = fieldTools(controls, canvas, data, panes, cleanup, draw)
+  if (data.coupling?.probe) {
+    probe(canvas, controls, data, panes, interactor.getView(), cleanup)
+    view.querySelector('.sim-help').textContent = 'Tap a field to probe · Drag to rotate · Pinch to zoom · Double-click to reset'
+  }
   if (sections) {
     sliceControls(actions.parentElement, sections, (cells, bottom, top, iso, color) => {
       const wasSolid = !depth || depth[0] !== depth[1]

@@ -73,6 +73,12 @@ export function measurements (parent, runs, updates, cleanup, cursor) {
     if (profile) {
       slider.setAttribute('aria-valuetext', String(position))
       notes.push('Position ' + position)
+      const { axis, at } = profile[k]
+      if (at !== undefined) {
+        for (const run of runs) {
+          if (run.coupling?.move) run.coupling.move(axis === 'x' ? [position, at] : [at, position], 'Profile')
+        }
+      }
     }
     for (const [j, run] of runs.entries()) {
       const row = !profile && run.track.rows[indices[frame][j]]
