@@ -935,6 +935,91 @@ Use <code>profiles</code> for comparisons between runs. Independent <code>sample
 </div>
 </div>
 </div>
+<div class="sect1">
+<h2 id="_inspect_coupled_fields"><a class="anchor" href="#_inspect_coupled_fields"></a>9. Inspect coupled fields</h2>
+<div class="sectionbody">
+<div class="paragraph">
+<p>Use the same <code>study-view</code> link for a fixed XY surface with two physics fields.
+Keep the original scene and add a local JSON file next to the study index.
+Set <code>coupling.href</code> to its filename, <code>coupling.size</code> to its exact length in bytes (up to 8 MiB) and <code>coupling.sha256</code> to its lowercase digest.
+Supply one run without a comparison group, deformation or a second mesh.
+The viewer checks the scene digest, field time, units and point or cell associations before enabling a probe.</p>
+</div>
+<div class="paragraph">
+<p>To compare a heat source on cells with a nodal temperature, put this object in the run&#8217;s <code>view</code> property.</p>
+</div>
+<div class="listingblock">
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-json hljs" data-lang="json">{"pair":["Joule heating","Temperature"],"probe":true}</code></pre>
+</div>
+</div>
+<div class="paragraph">
+<p>The two fields share a camera and keep independent color ranges.
+Tap either field or select a maximum. A nodal maximum marks a vertex. A cell maximum marks the triangle centroid.
+At a shared vertex or edge, choose an incident <strong>Element</strong> to read its own cell value.
+The nodal reading uses linear interpolation within that triangle. The values in the last row apply to the entire selected region.</p>
+</div>
+<div class="paragraph">
+<p>For convection, use a single scalar map with a vector overlay instead.</p>
+</div>
+<div class="listingblock">
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-json hljs" data-lang="json">{
+  "field":"Dimensionless temperature",
+  "probe":true,
+  "streamlines":{"field":"velocity","x":0.5,"seeds":12,"visible":true},
+  "isolines":{"field":"Dimensionless temperature","value":0}
+}</code></pre>
+</div>
+</div>
+<div class="paragraph">
+<p>To link a profile to this map, give a curve in <code>samples.curves</code> a moving <code>coordinate</code> of <code>x</code> or <code>y</code> and a fixed perpendicular coordinate <code>at</code>.
+For example, <code>"coordinate":"y","at":0.5</code> moves the probe vertically along x = 0.5.
+The chart reads the CSV. The probe samples the surface, so higher-order solver measurements can differ from vertex interpolation.
+Moving the profile cursor returns the probe to the cut after a free selection.</p>
+</div>
+<div class="sect2">
+<h3 id="_describe_the_shared_mesh"><a class="anchor" href="#_describe_the_shared_mesh"></a>9.1. Describe the shared mesh</h3>
+<div class="paragraph">
+<p>The companion uses <code>format</code> equal to <code>coupled-1</code> and the following properties.</p>
+</div>
+<table class="tableblock frame-all grid-all stretch">
+<colgroup>
+<col style="width: 25%;">
+<col style="width: 75%;">
+</colgroup>
+<thead>
+<tr>
+<th class="tableblock halign-left valign-top">Property</th>
+<th class="tableblock halign-left valign-top">Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>sceneSha256</code>, <code>time</code>, <code>coordinateUnit</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Digest of the scene archive, displayed time in seconds (or <code>null</code> for a steady view) and coordinate unit. Use an empty unit string for dimensionless data.</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>fields</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">An ordered list of <code>name</code>, <code>unit</code> and <code>association</code> (<code>point</code> or <code>cell</code>) for every scalar in the scene.</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>regions</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Consecutive mesh parts with unique <code>name</code>, <code>nodes</code> and <code>cells</code> counts. Each triangle references nodes from its own part. Keep coincident interface vertices separate. Optional <code>measurements</code> list the <code>label</code>, numeric <code>value</code> and <code>unit</code> of each regional quantity.</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>vector</code> (optional)</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Set <code>id</code>, <code>unit</code>, <code>association</code> equal to <code>point</code>, <code>components</code> equal to 2, and <code>regions</code> to the active part names. Supply interleaved x and y <code>values</code> in scene order, skipping inactive parts. Streamlines stop at disconnected boundaries.</p></td>
+</tr>
+</tbody>
+</table>
+<div class="paragraph">
+<p>Limit a coupled scene to 250,000 triangles. Contours require nodal scalars.
+Use separate studies if the fields have different supports or recording times.</p>
+</div>
+</div>
+</div>
+</div>
 <nav class="pagination">
   <span class="prev"><a href="copy-to-clipboard.html">Copy to Clipboard</a></span>
   <span class="next"><a href="pseudocode.html">Pseudocode</a></span>
