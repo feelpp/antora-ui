@@ -153,6 +153,24 @@ If you need to include source maps in the bundle, you can do so by setting the `
 
 In this case, the bundle will include the source maps, which can be used for debugging your production site.
 
+== Equations
+
+Set `:stem: latexmath` on the page or in the playbook.
+Use `stem:[10^{-11}]` for an inline tolerance and a STEM block for a displayed balance.
+
+[source,asciidoc]
+----
+[stem]
+++++
+P_j = \int_\Omega k \nabla T_h \cdot \nabla \phi_j \, \mathrm{d}V.
+++++
+----
+
+The UI serves MathJax 2.7.9, its TeX extensions and fonts from the site's own UI directory.
+Keep the `mathjax/` subtree intact when copying the generated site.
+The loader uses the page's relative UI path, including on nested pages under a project prefix.
+The Chromium test in `tests/math.test.js` blocks external requests and checks the rendered equations, a Feel++ macro and the chemistry extension.
+
 == Interactive simulation results
 
 Give a standalone scene download the `vtk-scene` role.

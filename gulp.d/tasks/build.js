@@ -60,6 +60,7 @@ module.exports = (src, dest, preview) => () => {
   ]
 
   return merge(
+    mathJaxAssets(),
     // Keep WebGL and the VTK readers out of site.js and off pages without scenes.
     vfs.src('viewer/scene.js', { read: false, base: '.' })
       .pipe(map((file, enc, next) => {
@@ -152,6 +153,22 @@ module.exports = (src, dest, preview) => () => {
     vfs.src('partials/*.hbs', opts),
     vfs.src('static/**/*[!~]', { ...opts, base: ospath.join(src, 'static'), dot: true })
   ).pipe(vfs.dest(dest, { sourcemaps: sourcemaps && '.' }))
+}
+
+// MathJax locates the configuration, lazy extensions and fonts relative to
+// MathJax.js. Keep the upstream paths in both the preview and the UI archive.
+function mathJaxAssets () {
+  const modules = ospath.dirname(ospath.dirname(require.resolve('mathjax/package.json')))
+  return vfs.src([
+    'mathjax/LICENSE',
+    'mathjax/MathJax.js',
+    'mathjax/config/TeX-AMS_CHTML.js',
+    'mathjax/extensions/**/*',
+    'mathjax/localization/**/*.js',
+    'mathjax/jax/**/*.js',
+    '!mathjax/jax/output/{HTML-CSS,SVG}/fonts/!(TeX)/**',
+    'mathjax/fonts/HTML-CSS/TeX/**/*',
+  ], { cwd: modules, base: modules })
 }
 
 function postcssPseudoElementFixer (css, result) {
