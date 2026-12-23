@@ -579,3 +579,41 @@
 .docs-cards-layout .topic-heading[hidden] {
   display: none;
 }
+
+/* A catalog card and its edition links are separate keyboard targets. */
+.docs-cards-layout .page-card-edition-group {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+}
+
+.docs-cards-layout .page-card-edition-group .page-card {
+  flex: 1 0 auto;
+}
+
+.docs-cards-layout .page-card-editions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  padding: 0.7rem 0.25rem 0.1rem;
+}
+
+.docs-cards-layout .page-card-editions a {
+  border: 1px solid #d6e0e7;
+  border-radius: 0.25rem;
+  padding: 0.35rem 0.65rem;
+  color: inherit;
+}
+
+.docs-cards-layout .page-card-editions .preferred-edition {
+  font-weight: 600;
+  color: #075985;
+  background: #e7f2f8;
+}
+
+.docs-cards-layout .page-card-illustration > .toolbox-card-icon {
+  width: 100%;
+  max-width: 14rem;
+  height: auto;
+  max-height: 100%;
+}

@@ -209,7 +209,7 @@ test('Pagefind prefers current editions, groups versions and filters a mounted p
   assert.equal(await titles.count(), 2)
   assert.equal(await result.first().getAttribute('href'), origin + '/preview/42/math/2.0/solver.html')
   assert.equal(await page.locator('.search-versions a').getAttribute('href'), origin + '/preview/42/math/1.0/solver.html')
-  assert.equal(await page.locator('.search-current').innerText(), '2.0 · Latest')
+  assert.equal(await page.locator('.search-current').innerText(), '2.0 · Current')
   assert.match(await page.locator('mark').first().innerText(), /BiCGStab/i)
   await page.getByLabel('Version').selectOption('version:1.0')
   await page.locator('a[href$="/math/1.0/solver.html"]').waitFor()

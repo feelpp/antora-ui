@@ -157,7 +157,7 @@
     panel.classList.add('pagefind-results')
     var controls = append(panel, 'div', 'search-filters')
     var manual = selector('Manual', 'All manuals')
-    var edition = selector('Version', 'Latest first')
+    var edition = selector('Version', 'Current first')
     var body = append(panel, 'div', 'search-matches')
     var loading
     var revision = 0
@@ -182,11 +182,11 @@
         manual.add(new Option(label[0].toUpperCase() + label.slice(1), name))
       })
       manual.hidden = components.length < 2
-      edition.add(new Option('Latest only', 'current'))
-      edition.add(new Option('Archives only', 'archive'))
-      Object.keys(filters.version || {}).filter(function (v) { return v !== 'latest' })
+      edition.add(new Option('Current only', 'current'))
+      edition.add(new Option('Other editions', 'archive'))
+      Object.keys(filters.version || {})
         .sort(function (a, b) { return b.localeCompare(a, undefined, { numeric: true }) })
-        .forEach(function (v) { edition.add(new Option('Version ' + v, 'version:' + v)) })
+        .forEach(function (v) { edition.add(new Option(v === 'latest' ? 'Version latest' : 'Version ' + v, 'version:' + v)) })
       edition.hidden = !filters.release || !filters.release.archive
       controls.hidden = manual.hidden && edition.hidden
       return pf
@@ -270,9 +270,9 @@
     var source = append(item, 'div', 'search-source')
     append(source, 'span', 'search-manual', meta.manual || meta.component)
     var current = meta.release === 'current'
-    var label = current ? 'Latest' : 'Archive'
+    var label = current ? 'Current' : 'Archive'
     var version = meta.displayVersion || meta.version
-    if (version && version !== 'latest') label = current ? version + ' · Latest' : version
+    if (version) label = current ? version + ' · Current' : version
     append(source, 'span', current ? 'search-current' : 'search-archive', label)
     var section = record.sub_results && record.sub_results[0]
     var targetUrl = section ? new URL(section.url, root) : url

@@ -14,9 +14,10 @@ for (const name of ['get-attr', 'get-page-cards-multi', 'has-page-attribute', 'c
   hbs.registerHelper(name, require(resolve(assets, 'helpers', name)))
 }
 hbs.registerHelper('resolveResourceURL', (spec) => spec.replace('image$', '/v1/fluid/_images/'))
-for (const partial of ['head', 'header', 'nav', 'nav-toggle', 'breadcrumbs', 'footer']) {
+for (const partial of ['head', 'header', 'nav', 'nav-toggle', 'breadcrumbs', 'page-versions', 'footer']) {
   hbs.registerPartial(partial, '')
 }
+hbs.registerHelper('get-card-icon', require(resolve(assets, 'helpers', 'get-card-icon')))
 hbs.registerPartial('page-card', template('partials/page-card'))
 const layout = hbs.compile(template('layouts/manuals'))
 

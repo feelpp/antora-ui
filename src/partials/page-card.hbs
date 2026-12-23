@@ -1,17 +1,24 @@
 {{#if empty}}
   <div class="empty"></div>
 {{else}}
+{{#if editions}}<div class="page-card-edition-group">{{/if}}
 <a class="page-card {{category-from-tags this 'application,machine,usecase,benchmark,example,report,manual,catalog'}}" href="{{{relativize pub.url}}}"{{#if topics}}{{#with asciidoc.attributes.page-card-keywords}} data-keywords="{{this}}"{{/with}}{{#with asciidoc.attributes.page-card-types}} data-types="{{this}}"{{/with}}{{/if}}>
   {{#if (or asciidoc.attributes.page-illustration (not topics))}}
   <div class="page-card-illustration">
+    {{#with (get-card-icon this)}}
+      <img class="toolbox-card-icon" alt="" src="{{this}}"/>
+    {{else}}
     {{#if asciidoc.attributes.page-illustration}}
       {{!-- if the value contains 'fa-' we treat it as a Font Awesome class list and render an <i> --}}
       {{#if (regexMatch "fa-" asciidoc.attributes.page-illustration)}}
         <i class="{{asciidoc.attributes.page-illustration}}"></i>
       {{else}}
-        <img alt="" src="{{relativize (resolveResourceURL (imageSpec asciidoc.attributes.page-illustration))}}"/>
+        {{#with (resolveResourceURL (imageSpec asciidoc.attributes.page-illustration) component=src.component module=src.module version=src.version relative=src.relative)}}
+        <img alt="" src="{{relativize this}}"/>
+        {{/with}}
       {{/if}}
     {{/if}}
+    {{/with}}
   </div>
   {{/if}}
   <div class="page-card-body">
@@ -24,4 +31,10 @@
     <p class="page-card-description">{{{asciidoc.attributes.description}}}</p>
   </div>
 </a>
+{{#if editions}}
+  <nav class="page-card-editions" aria-label="{{title}} versions">
+    {{#each editions}}<a{{#if preferred}} class="preferred-edition"{{/if}} href="{{{relativize url}}}">{{label}}</a>{{/each}}
+  </nav>
+</div>
+{{/if}}
 {{/if}}

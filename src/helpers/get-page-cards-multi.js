@@ -8,6 +8,35 @@ function splitTags (val) {
     .filter(Boolean)
 }
 
+// Across-component catalogs show a logical page once, using Antora's
+// preferred version and linking any other published editions of that page.
+function groupEditions (pages, catalog) {
+  const groups = new Map()
+  for (const page of pages) {
+    const { component, module, relative } = page.src
+    const key = JSON.stringify([component, module, relative || page.pub.url])
+    const matches = groups.get(key) || []
+    matches.push(page)
+    groups.set(key, matches)
+  }
+  return [...groups.values()].map((matches) => {
+    const { src } = matches[0]
+    const component = catalog.getComponent(src.component)
+    if (!component || !src.relative) return matches[0]
+    const preferred = matches.find((page) => page.src.version === component.latest.version) ||
+      component.versions.map(({ version }) => matches.find((page) => page.src.version === version)).find(Boolean) ||
+      matches[0]
+    const versions = [component.latest, ...component.versions.filter((version) => version !== component.latest)]
+    const editions = versions.map(({ version, displayVersion }) => {
+      const file = catalog.getById({ component: src.component, module: src.module, relative: src.relative, version, family: 'page' })
+      if (file?.out && file.pub?.url) {
+        return { url: file.pub.url, label: displayVersion, preferred: version === preferred.src.version }
+      }
+    }).filter(Boolean)
+    return editions.length > 1 ? { ...preferred, title: preferred.title, editions } : preferred
+  })
+}
+
 module.exports = function () {
   // backward-compatible argument parsing:
   // (parentPage, tags, withinParentModule = true, acrossComponents = false, options)
@@ -136,7 +165,7 @@ module.exports = function () {
       } catch (e) {}
       return true
     })
-    pages = filtered
+    pages = acrossComponents ? groupEditions(filtered, contentCatalog) : filtered
 
     // Pad to 3-column grid
     if (pages && pages.length > 0) {
