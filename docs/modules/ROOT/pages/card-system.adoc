@@ -8,6 +8,12 @@ The Feel++ Antora UI features a sophisticated card-based navigation system that 
 
 == System Overview
 
+For a catalog of manuals, set `:page-cards-across-components: true` and
+`:page-cards-components: user, dev, toolboxes` to select the component start
+pages in that order. Each card links to Antora's preferred edition and offers
+links to the other available editions. Older editions can reuse the illustration
+and description from another edition when those attributes are missing.
+
 The card system consists of several key components:
 
 Page Card Partial:: Renders individual cards with illustrations, titles, and descriptions
