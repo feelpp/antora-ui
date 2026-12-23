@@ -365,8 +365,8 @@ MathJax.Hub.Config({
   <ul class="download-options">
     <li>
       <a onclick="print(this)" href="#" data-toggle="tooltip" data-placement="left" title="Print to PDF"
-         class="pdf-download">
-        <img class="pdf-file-icon icon" src="../_/img/pdf.svg"/> .pdf
+         class="pdf-download" aria-label="Print to PDF">
+        <img class="pdf-file-icon icon" src="../_/img/pdf.svg" alt=""/> .pdf
       </a>
     </li>
   </ul>
@@ -389,6 +389,13 @@ MathJax.Hub.Config({
 <div class="sect1">
 <h2 id="_system_overview"><a class="anchor" href="#_system_overview"></a>1. System Overview</h2>
 <div class="sectionbody">
+<div class="paragraph">
+<p>For a catalog of manuals, set <code>:page-cards-across-components: true</code> and
+<code>:page-cards-components: user, dev, toolboxes</code> to select the component start
+pages in that order. Each card links to Antora&#8217;s preferred edition and offers
+links to the other available editions. Older editions can reuse the illustration
+and description from another edition when those attributes are missing.</p>
+</div>
 <div class="paragraph">
 <p>The card system consists of several key components:</p>
 </div>
