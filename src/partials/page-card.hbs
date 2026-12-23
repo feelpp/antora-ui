@@ -13,8 +13,10 @@
       {{#if (regexMatch "fa-" asciidoc.attributes.page-illustration)}}
         <i class="{{asciidoc.attributes.page-illustration}}"></i>
       {{else}}
-        {{#with (resolveResourceURL (imageSpec asciidoc.attributes.page-illustration) component=src.component module=src.module version=src.version relative=src.relative)}}
+        {{#with (or illustrationSource src) as |imageSrc|}}
+        {{#with (resolveResourceURL (imageSpec ../asciidoc.attributes.page-illustration) component=imageSrc.component module=imageSrc.module version=imageSrc.version relative=imageSrc.relative)}}
         <img alt="" src="{{relativize this}}"/>
+        {{/with}}
         {{/with}}
       {{/if}}
     {{/if}}

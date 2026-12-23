@@ -115,3 +115,20 @@
 .toolbar .jupyter-file-icon {
   height: 1.75em;
 }
+
+@media screen and (max-width: 1023px) {
+  .toolbar .page-downloads {
+    flex-shrink: 0;
+    margin-left: 0.25em;
+    margin-right: 0.5em;
+  }
+
+  .toolbar .page-downloads .label {
+    display: none;
+  }
+
+  .toolbar .download-options {
+    gap: 0.5em;
+    margin-left: 0;
+  }
+}

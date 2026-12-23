@@ -10,7 +10,7 @@ const source = path.resolve(__dirname, '../src')
 for (const name of ['get-page-cards-multi', 'resolveResourceURL', 'imageSpec', 'relativize', 'category-from-tags', 'regexMatch', 'get-gallery-illustration']) {
   hbs.registerHelper(name, require(path.join(source, 'helpers', name)))
 }
-hbs.registerHelper('or', (...args) => args.slice(0, -1).some(Boolean))
+hbs.registerHelper('or', require(path.join(source, 'helpers/or')))
 hbs.registerHelper('not', val => !val)
 hbs.registerHelper('eq', (a, b) => a === b)
 hbs.registerPartial('page-card', fs.readFileSync(path.join(source, 'partials/page-card.hbs'), 'utf8'))
@@ -67,6 +67,53 @@ test('cross-manual cards prefer the stable edition, retain edition links and res
   assert.equal(await page.locator('.page-card img').first().getAttribute('src'), '../fluid/0.112/cfd/_images/flow.png')
   assert.equal(await page.locator('.page-card img').nth(1).getAttribute('src'), '../solid/0.112/_images/geometry.svg')
   assert.equal(await page.locator('.page-card a').count(), 0)
+})
+
+test('explicit manual selection uses component start pages and fills absent gallery metadata', async (t) => {
+  const root = fixture()
+  const fluid = root.contentCatalog.getComponent('fluid')
+  for (const version of fluid.versions) {
+    version.startPage = makePage('fluid', version.version, 'ROOT', 'index.adoc', undefined)
+  }
+  fluid.versions[0].startPage.asciidoc.attributes['page-illustration'] = 'flow.png'
+  fluid.versions[0].startPage.asciidoc.attributes.description = 'Fluid mechanics'
+  const originalResolve = root.contentCatalog.resolveResource
+  root.contentCatalog.resolveResource = (spec, context) => spec === 'image$flow.png' && context.module === 'ROOT' && context.version === 'latest'
+    ? { pub: { url: '/fluid/latest/_images/flow.png' } } : originalResolve(spec, context)
+  root.page.attributes['cards-components'] = 'fluid, fluid'
+  const browser = await chromium.launch()
+  t.after(() => browser.close())
+  const page = await browser.newPage()
+  await page.setContent(cards(root))
+  assert.equal(await page.locator('.page-card').count(), 1)
+  assert.equal(await page.locator('.page-card').getAttribute('href'), '../fluid/0.112/ROOT/index.html')
+  assert.equal(await page.locator('.page-card img').getAttribute('src'), '../fluid/latest/_images/flow.png')
+  assert.equal(await page.locator('.page-card-description').textContent(), 'Fluid mechanics')
+  assert.deepEqual(await page.locator('.page-card-editions a').allTextContents(), ['0.112', 'latest'])
+  assert.equal(fluid.latest.startPage.asciidoc.attributes['page-illustration'], undefined)
+})
+
+test('mobile downloads leave room for the edition selector and retain desktop labels', async (t) => {
+  const browser = await chromium.launch()
+  t.after(() => browser.close())
+  const page = await browser.newPage()
+  await page.setContent('<div class="toolbar"><div style="width:80px;flex-shrink:0"></div>' + versions({ page: {
+    url: '/fluid/0.112/index.html', version: '0.112', componentVersion: { displayVersion: '0.112' },
+    versions: [{ version: '0.112', displayVersion: '0.112', url: '/fluid/0.112/index.html' },
+      { version: 'latest', displayVersion: 'latest', url: '/fluid/latest/index.html' }],
+  } }) + '<div class="page-downloads"><span class="label">Download as</span><ul class="download-options"><li><a class="pdf-download">.pdf</a></li><li><a class="jupyter-download">.ipynb</a></li></ul></div></div>')
+  await page.addStyleTag({ content: 'body { margin: 0; font: 16px sans-serif; } :root { --rem-base: 16; --toolbar-height: 48px; }' })
+  await page.addStyleTag({ path: path.join(source, 'css/toolbar.css') })
+  await page.addStyleTag({ path: path.join(source, 'css/page-versions.css') })
+  for (const width of [320, 390, 768, 1440, 2560]) {
+    await page.setViewportSize({ width, height: 900 })
+    const downloads = page.locator('.page-downloads')
+    assert.equal(await downloads.locator('.label').isVisible(), width >= 1024)
+    const selectorBox = await page.locator('.page-versions').boundingBox()
+    const downloadBox = await downloads.boundingBox()
+    assert(selectorBox.x + selectorBox.width <= downloadBox.x)
+    assert(downloadBox.x + downloadBox.width <= width)
+  }
 })
 
 test('the page edition menu exposes its expanded state on touch and desktop', async (t) => {

@@ -37,6 +37,35 @@ function groupEditions (pages, catalog) {
   })
 }
 
+// Select component start pages independently of tags on nested manual pages.
+function componentCards (names, catalog) {
+  return [...new Set(names)].map((name) => {
+    const component = catalog.getComponent(name)
+    if (!component) return
+    const versions = [component.latest, ...component.versions.filter((version) => version !== component.latest)]
+    const starts = versions.map((version) => ({ version, page: version.startPage }))
+      .filter(({ page }) => page?.out && page.pub?.url && page.asciidoc)
+    if (!starts.length) return
+    const { page: preferred } = starts[0]
+    const attributes = { ...preferred.asciidoc.attributes }
+    // Older editions can precede the introduction of gallery metadata.
+    const illustration = starts.find(({ page }) => page.asciidoc.attributes['page-illustration'])?.page
+    const description = starts.find(({ page }) => page.asciidoc.attributes.description)?.page
+    if (illustration) attributes['page-illustration'] = illustration.asciidoc.attributes['page-illustration']
+    if (description) attributes.description = description.asciidoc.attributes.description
+    const editions = starts.map(({ version, page }) => ({
+      url: page.pub.url, label: version.displayVersion, preferred: page === preferred,
+    }))
+    return {
+      ...preferred,
+      title: preferred.title,
+      asciidoc: { ...preferred.asciidoc, attributes },
+      illustrationSource: illustration?.src,
+      editions: editions.length > 1 ? editions : undefined,
+    }
+  }).filter(Boolean)
+}
+
 module.exports = function () {
   // backward-compatible argument parsing:
   // (parentPage, tags, withinParentModule = true, acrossComponents = false, options)
@@ -82,6 +111,12 @@ module.exports = function () {
 
   const cardsTags = splitTags(cardsTagRaw || '')
   if (!cardsTags.length) return []
+
+  const components = splitTags(parentPage.asciidoc?.attributes?.['page-cards-components'] ||
+    parentPage.attributes?.['page-cards-components'] || parentPage.attributes?.['cards-components'])
+  if (acrossComponents && components.length) {
+    return [{ tag: cardsTags[0], pages: componentCards(components, contentCatalog) }]
+  }
 
   // Parent tags: prefer page-tags, fallback to tags
   const parentTags =
