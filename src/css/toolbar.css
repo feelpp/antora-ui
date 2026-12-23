@@ -28,6 +28,17 @@
   width: var(--toolbar-height);
 }
 
+.nav-toggle.has-label {
+  background-position: left 0.6rem center;
+  background-size: 1.15rem;
+  color: inherit;
+  font: inherit;
+  filter: none;
+  padding: 0 0.8rem 0 2.2rem;
+  width: auto;
+  margin-right: 0;
+}
+
 @media screen and (min-width: 1024px) {
   .nav-toggle {
     display: none;

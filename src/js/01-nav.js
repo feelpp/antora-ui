@@ -118,6 +118,7 @@
     var html = document.documentElement
     html.classList.add('is-clipped--nav')
     navToggle.classList.add('is-active')
+    navToggle.setAttribute('aria-expanded', 'true')
     navContainer.classList.add('is-active')
     var bounds = nav.getBoundingClientRect()
     var expectedHeight = window.innerHeight - Math.round(bounds.top)
@@ -130,6 +131,7 @@
     var html = document.documentElement
     html.classList.remove('is-clipped--nav')
     navToggle.classList.remove('is-active')
+    navToggle.setAttribute('aria-expanded', 'false')
     navContainer.classList.remove('is-active')
     html.removeEventListener('click', hideNav)
   }
