@@ -7,7 +7,7 @@ const { test } = require('node:test')
 const hbs = require('handlebars').create()
 const { chromium } = require('playwright')
 const source = path.resolve(__dirname, '../src')
-for (const name of ['get-page-cards-multi', 'resolveResourceURL', 'imageSpec', 'relativize', 'category-from-tags', 'regexMatch', 'get-card-icon']) {
+for (const name of ['get-page-cards-multi', 'resolveResourceURL', 'imageSpec', 'relativize', 'category-from-tags', 'regexMatch', 'get-gallery-illustration']) {
   hbs.registerHelper(name, require(path.join(source, 'helpers', name)))
 }
 hbs.registerHelper('or', (...args) => args.slice(0, -1).some(Boolean))
@@ -33,7 +33,7 @@ function fixture () {
   const component = { name: 'fluid', versions, latest: stable }
   const pages = versions.map(({ version }) => makePage('fluid', version, 'cfd', 'index.adoc', 'flow.png'))
   pages.push(makePage('solid', '0.112', 'ROOT', 'index.adoc', 'solid::geometry.svg'))
-  for (const page of pages) Object.defineProperty(page, "title", { value: page.title, enumerable: false })
+  for (const page of pages) Object.defineProperty(page, "title", { value: page.src.component === "solid" ? "Heat &amp; mechanics" : page.title, enumerable: false })
   const root = {
     page: { url: '/home/index.html', attributes: { 'cards-across-components': 'true' } },
     contentCatalog: {
@@ -60,7 +60,7 @@ test('cross-manual cards prefer the stable edition, retain edition links and res
   const page = await browser.newPage({ viewport: { width: 390, height: 900 } })
   await page.setContent(cards(fixture()))
   assert.equal(await page.locator('.page-card').count(), 2)
-  assert.deepEqual(await page.locator('.page-card h4').allTextContents(), ["fluid manual", "solid manual"])
+  assert.deepEqual(await page.locator('.page-card h4').allTextContents(), ["fluid manual", "Heat & mechanics"])
   assert.equal(await page.locator('.page-card').first().getAttribute('href'), '../fluid/0.112/cfd/index.html')
   assert.deepEqual(await page.locator('.page-card-editions a').allTextContents(), ['0.112', 'latest'])
   assert.equal(await page.locator('.page-card-editions a').nth(1).getAttribute('href'), '../fluid/latest/cfd/index.html')
@@ -92,16 +92,18 @@ test('the page edition menu exposes its expanded state on touch and desktop', as
   }
 })
 
-test('the Toolbox overview can opt into a consistent icon collection without altering study cards', () => {
-  const icon = require(path.join(source, 'helpers/get-card-icon'))
-  const root = { page: { layout: 'toolboxes', attributes: { 'cards-icon-set': 'toolboxes' } }, uiRootPath: '../../_' }
-  const modules = ['cfpdes', 'cfd', 'csm', 'electric', 'fsi', 'heatfluid', 'heat', 'hdg', 'maxwell', 'multifluid', 'thermoelectric']
-  for (const module of modules) {
-    const card = { src: { module, relative: 'index.adoc' } }
-    assert.equal(icon(card, { data: { root } }), `../../_/img/toolboxes/${module}.svg`)
-    assert.match(fs.readFileSync(path.join(source, 'img/toolboxes', module + '.svg'), 'utf8'), /viewBox="0 0 160 112"/)
+test('a configured gallery can use reviewed thumbnails and retain original fallback illustrations', () => {
+  const illustration = require(path.join(source, 'helpers/get-gallery-illustration'))
+  const card = { src: { module: 'cfd', relative: 'index.adoc' } }
+  const root = {
+    page: { layout: 'toolboxes', attributes: { 'cards-image-directory': 'contribute:ROOT:image$gallery' } },
+    contentCatalog: {
+      resolveResource: spec => spec === 'contribute:ROOT:image$gallery/cfd.png'
+        ? { pub: { url: '/contribute/_images/gallery/cfd.png' } } : undefined,
+    },
   }
-  assert.equal(icon({ src: { module: 'ROOT', relative: 'core.adoc' } }, { data: { root } }), '../../_/img/toolboxes/core.svg')
+  assert.equal(illustration(card, { data: { root } }), '/contribute/_images/gallery/cfd.png')
+  assert.equal(illustration({ src: { module: 'csm', relative: 'index.adoc' } }, { data: { root } }), undefined)
   root.page.layout = 'manuals'
-  assert.equal(icon({ src: { module: 'cfd', relative: 'index.adoc' } }, { data: { root } }), undefined)
+  assert.equal(illustration(card, { data: { root } }), undefined)
 })

@@ -5,8 +5,8 @@
 <a class="page-card {{category-from-tags this 'application,machine,usecase,benchmark,example,report,manual,catalog'}}" href="{{{relativize pub.url}}}"{{#if topics}}{{#with asciidoc.attributes.page-card-keywords}} data-keywords="{{this}}"{{/with}}{{#with asciidoc.attributes.page-card-types}} data-types="{{this}}"{{/with}}{{/if}}>
   {{#if (or asciidoc.attributes.page-illustration (not topics))}}
   <div class="page-card-illustration">
-    {{#with (get-card-icon this)}}
-      <img class="toolbox-card-icon" alt="" src="{{this}}"/>
+    {{#with (get-gallery-illustration this)}}
+      <img alt="" src="{{relativize this}}"/>
     {{else}}
     {{#if asciidoc.attributes.page-illustration}}
       {{!-- if the value contains 'fa-' we treat it as a Font Awesome class list and render an <i> --}}
@@ -26,7 +26,7 @@
       {{#with asciidoc.attributes.page-card-label}}<span class="page-card-label">{{this}}</span>{{/with}}
       <h3>{{or asciidoc.attributes.page-card-title title}}</h3>
     {{else}}
-    <h4>{{title}}</h4>
+    <h4>{{{title}}}</h4>
     {{/if}}
     <p class="page-card-description">{{{asciidoc.attributes.description}}}</p>
   </div>

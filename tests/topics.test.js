@@ -17,7 +17,7 @@ hbs.registerHelper('resolveResourceURL', (spec) => spec.replace('image$', '/v1/f
 for (const partial of ['head', 'header', 'nav', 'nav-toggle', 'breadcrumbs', 'page-versions', 'footer']) {
   hbs.registerPartial(partial, '')
 }
-hbs.registerHelper('get-card-icon', require(resolve(assets, 'helpers', 'get-card-icon')))
+hbs.registerHelper('get-gallery-illustration', require(resolve(assets, 'helpers', 'get-gallery-illustration')))
 hbs.registerPartial('page-card', template('partials/page-card'))
 const layout = hbs.compile(template('layouts/manuals'))
 
